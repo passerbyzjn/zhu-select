@@ -309,6 +309,18 @@ details.sancai-table summary { cursor: pointer; color: var(--muted); }
 .col-search .cs-clear { flex: none; padding: 7px 10px; font-size: 0.85rem; }
 .col-search .cs-clear[disabled] { opacity: .45; cursor: default; }
 .col-search .hint { margin-top: 4px; }
+.pin-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--accent);
+  margin-top: 2px;
+}
+.char-item.pinned {
+  background: #fff7ed;
+  border-left: 4px solid var(--accent);
+  box-shadow: 0 2px 6px rgba(31,26,20,.12);
+}
+.char-item.pinned-out { background: #fffbeb; }
 </style>
 </head>
 <body>
@@ -668,8 +680,25 @@ window.ZHU_MISMATCHES = [{"c":"肮","t":"骯","kx":10,"bz":14,"wx":"土","note":
       : '本栏拼音搜索：输入拼音（不带声调，可只输开头，如 bo）或汉字，只筛选本栏。';
   }
 
-  function renderCharList(el, arr, role) {
+  function pinFor(role, baseArr, shownArr) {
+    const obj = role === 'mid' ? state.midObj : state.lastObj;
+    if (!obj) return null;
+    if (shownArr.some(ch => ch.c === obj.c)) return { obj, out: '' };
+    if (baseArr.some(ch => ch.c === obj.c)) return { obj, out: 'search' };
+    return { obj, out: 'filter' };
+  }
+  function renderCharList(el, arr, role, pin) {
     if (!arr.length) {
+      if (pin) {
+        el.innerHTML = '';
+        el.appendChild(makeCharItem(pin.obj, role, pin));
+        const sq0 = colSearch[role] ? colSearch[role].trim() : '';
+        const e0 = document.createElement('div');
+        e0.className = 'empty';
+        e0.textContent = sq0 ? '本栏搜索「' + sq0.replace(/[<&]/g, '') + '」没有匹配的其他字。已选的字仍在上方，再点一下可取消。' : '无其他匹配字。已选的字仍在上方，再点一下可取消。';
+        el.appendChild(e0);
+        return;
+      }
       const sq = colSearch[role] ? colSearch[role].trim() : '';
       el.innerHTML = sq
         ? '<div class="empty">本栏搜索「' + sq.replace(/[<&]/g, '') + '」没有匹配的字。清空本栏搜索可恢复原来的候选。</div>'
@@ -679,42 +708,57 @@ window.ZHU_MISMATCHES = [{"c":"肮","t":"骯","kx":10,"bz":14,"wx":"土","note":
     const frag = document.createDocumentFragment();
     // virtual-ish: cap render for performance but show note
     const MAX = 800;
-    const slice = arr.slice(0, MAX);
+    // 置顶字若本来就在显示列表里，先从原位置取出再截取，保持原来最多显示的数量
+    const rest = pin ? arr.filter(ch => ch.c !== pin.obj.c) : arr;
+    const slice = rest.slice(0, MAX);
+  function pinLabel(role, pin) {
+    const n = role === 'mid' ? '中间字' : '末字';
+    let t = '已选' + n + ' · 置顶显示 · 再点一下取消';
+    if (pin.out === 'search') t += '（不符合当前搜索，仍保留在顶部）';
+    else if (pin.out === 'filter') t += '（已不在当前筛选的候选里，仍保留在顶部）';
+    return t;
+  }
+  function makeCharItem(ch, role, pin) {
+    const div = document.createElement('div');
+    const isSel = (role==='mid' && state.mid===ch.c) || (role==='last' && state.last===ch.c);
+  div.className = 'char-item' + (isSel ? ' selected' : '') + (pin ? ' pinned' + (pin.out ? ' pinned-out' : '') : '');
+    const st = strokeOf(ch);
+    const miss = (ch.bz != null && ch.bz !== ch.kx);
+    const badges = [];
+    badges.push('<span class="badge ' + wxClass(ch.wx) + '">' + (ch.wx || '缺五行') + '</span>');
+    badges.push('<span class="badge">' + st + '画</span>');
+    if (miss) badges.push('<span class="badge warn">争议 kx' + ch.kx + '/bz' + ch.bz + '</span>');
+    if (ch.t) badges.push('<span class="badge">繁 ' + ch.t + '</span>');
+    div.innerHTML =
+      '<div class="glyph">' + ch.c + '</div>' +
+      '<div><div>' + (ch.py || '') + '</div>' + (pin ? '<div class="pin-label">' + pinLabel(role, pin) + '</div>' : '') + '<div class="sub">' + (ch.d || '暂无释义') + '</div></div>' +
+      '<div class="badges">' + badges.join('') + '</div>';
+    div.addEventListener('click', () => {
+      setNotice('');
+      // 再次点击已选中的字 = 取消选择
+      if (role === 'mid') {
+        if (state.mid === ch.c) { state.mid = state.midObj = null; }
+        else { state.mid = ch.c; state.midObj = ch; }
+      } else {
+        if (state.last === ch.c) { state.last = state.lastObj = null; }
+        else { state.last = ch.c; state.lastObj = ch; }
+      }
+      enforcePair(role);
+      apply();
+    });
+    return div;
+  }
+
+    if (pin) frag.appendChild(makeCharItem(pin.obj, role, pin));
     for (const ch of slice) {
-      const div = document.createElement('div');
-      div.className = 'char-item' + ((role==='mid' && state.mid===ch.c) || (role==='last' && state.last===ch.c) ? ' selected' : '');
-      const st = strokeOf(ch);
-      const miss = (ch.bz != null && ch.bz !== ch.kx);
-      const badges = [];
-      badges.push('<span class="badge ' + wxClass(ch.wx) + '">' + (ch.wx || '缺五行') + '</span>');
-      badges.push('<span class="badge">' + st + '画</span>');
-      if (miss) badges.push('<span class="badge warn">争议 kx' + ch.kx + '/bz' + ch.bz + '</span>');
-      if (ch.t) badges.push('<span class="badge">繁 ' + ch.t + '</span>');
-      div.innerHTML =
-        '<div class="glyph">' + ch.c + '</div>' +
-        '<div><div>' + (ch.py || '') + '</div><div class="sub">' + (ch.d || '暂无释义') + '</div></div>' +
-        '<div class="badges">' + badges.join('') + '</div>';
-      div.addEventListener('click', () => {
-        setNotice('');
-        // 再次点击已选中的字 = 取消选择
-        if (role === 'mid') {
-          if (state.mid === ch.c) { state.mid = state.midObj = null; }
-          else { state.mid = ch.c; state.midObj = ch; }
-        } else {
-          if (state.last === ch.c) { state.last = state.lastObj = null; }
-          else { state.last = ch.c; state.lastObj = ch; }
-        }
-        enforcePair(role);
-        apply();
-      });
-      frag.appendChild(div);
+      frag.appendChild(makeCharItem(ch, role, null));
     }
     el.innerHTML = '';
     el.appendChild(frag);
-    if (arr.length > MAX) {
+    if (rest.length > MAX) {
       const note = document.createElement('div');
       note.className = 'empty';
-      note.textContent = '仅显示前 ' + MAX + ' 个（共 ' + arr.length + '）。请再收窄条件。';
+      note.textContent = '仅显示前 ' + MAX + ' 个（共 ' + rest.length + '）。请再收窄条件。';
       el.appendChild(note);
     }
   }
@@ -892,8 +936,12 @@ window.ZHU_MISMATCHES = [{"c":"肮","t":"骯","kx":10,"bz":14,"wx":"土","note":
     }
     const midShown = midArr.filter(ch => colSearchMatch(ch, colSearch.mid));
     const lastShown = lastArr.filter(ch => colSearchMatch(ch, colSearch.last));
-    renderCharList(document.getElementById('midList'), midShown, 'mid');
-    renderCharList(document.getElementById('lastList'), lastShown, 'last');
+    // 已选字置顶：只移动本栏已选字的显示位置，不改候选集合，也不改计数。
+    // 若已选字因本栏搜索、或后续筛选（一金一水 / 档位匹配 / 五行等）已不在本栏显示列表里，仍把它留在顶部，方便再点取消。
+    const midPin = pinFor('mid', midArr, midShown);
+    const lastPin = pinFor('last', lastArr, lastShown);
+    renderCharList(document.getElementById('midList'), midShown, 'mid', midPin);
+    renderCharList(document.getElementById('lastList'), lastShown, 'last', lastPin);
     document.getElementById('midCount').textContent = colSearch.mid.trim() ? midShown.length + ' / ' + midArr.length : String(midArr.length);
     document.getElementById('lastCount').textContent = colSearch.last.trim() ? lastShown.length + ' / ' + lastArr.length : String(lastArr.length);
     updateColSearchUI('mid', midShown.length, midArr.length);
