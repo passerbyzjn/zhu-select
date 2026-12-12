@@ -246,6 +246,27 @@ details.mismatch summary { cursor: pointer; color: var(--warn); }
   color: var(--muted);
 }
 .side-scroll { max-height: calc(100vh - 40px); overflow: auto; position: sticky; top: 12px; }
+.js-toggle {
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+.js-toggle label { font-weight: 600; }
+.js-status {
+  display: inline-block;
+  margin: 2px 0 10px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  font-size: 0.9rem;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+.js-status.ok { background: #ecfdf5; border-color: #6ee7b7; color: #065f46; font-weight: 600; }
+.js-status.bad { background: #fef2f2; border-color: #fca5a5; color: #991b1b; font-weight: 600; }
+.js-status.wait { background: #f8fafc; color: var(--muted); }
+.js-status.off { background: #f3f4f6; color: var(--muted); }
+.full-name-bad { text-decoration: line-through; text-decoration-color: #fca5a5; color: #991b1b; }
 </style>
 </head>
 <body>
@@ -288,6 +309,12 @@ details.mismatch summary { cursor: pointer; color: var(--warn); }
           <label><input type="checkbox" value="_" /> 缺五行</label>
         </div>
         <div class="hint">取消全部勾选 = 不限五行。</div>
+      </div>
+
+      <div class="field js-toggle">
+        <label class="row"><input type="checkbox" id="jinShuiPair" checked /> 两字一金一水（默认开启）</label>
+        <div class="hint" id="jinShuiHint">名字为「朱 + 中间字 + 末字」，中间字与末字必须一个属金、一个属水（金+水 或 水+金）。选定其中一个字后，另一边只列出与它五行相反的字；金+金、水+水不会作为合格组合。再次点击已选中的字可取消选择，以便改选另一种五行。</div>
+        <div class="hint" id="pairNotice" style="color:var(--accent);font-weight:600;"></div>
       </div>
 
       <div class="field">
@@ -346,6 +373,7 @@ details.mismatch summary { cursor: pointer; color: var(--warn); }
         <div class="slot" id="slotLast">末字<strong>—</strong><span class="sub" style="color:var(--muted);font-size:0.8rem;">点击右侧列表选择</span></div>
       </div>
       <div class="name-big" id="fullName">朱？？</div>
+      <div><span class="js-status wait" id="jsStatus">一金一水：待选</span></div>
       <div id="nameDetail" class="hint" style="margin-bottom:10px;"></div>
       <div class="grid5" id="wuge"></div>
       <div class="hint" id="sancaiLine" style="margin-top:8px;"></div>
@@ -410,6 +438,34 @@ window.ZHU_MISMATCHES = [{"c":"肮","t":"骯","kx":10,"bz":14,"wx":"土","note":
   }
 
   const state = { mid: null, last: null, midStroke: null, lastStroke: null };
+  let pairNotice = '';
+
+  function jsOn() {
+    const el = document.getElementById('jinShuiPair');
+    return !el || el.checked;
+  }
+  function oppWx(w) { return w === '金' ? '水' : (w === '水' ? '金' : null); }
+  function isJinShui(a, b) {
+    return !!a && !!b && ((a.wx === '金' && b.wx === '水') || (a.wx === '水' && b.wx === '金'));
+  }
+  function setNotice(t) {
+    pairNotice = t || '';
+    const el = document.getElementById('pairNotice');
+    if (el) el.textContent = pairNotice;
+  }
+  // 若已选的一对不是一金一水，清掉 keep 之外的那个（keep = 刚选定 / 保留的一侧）
+  function enforcePair(keep) {
+    if (!jsOn() || !state.midObj || !state.lastObj) return;
+    if (isJinShui(state.midObj, state.lastObj)) return;
+    const m = state.midObj, l = state.lastObj;
+    if (keep === 'mid') {
+      state.last = state.lastObj = null;
+      setNotice('已取消末字「' + l.c + '」（' + (l.wx || '缺五行') + '）：与中间字「' + m.c + '」（' + (m.wx || '缺五行') + '）不是一金一水。');
+    } else {
+      state.mid = state.midObj = null;
+      setNotice('已取消中间字「' + m.c + '」（' + (m.wx || '缺五行') + '）：与末字「' + l.c + '」（' + (l.wx || '缺五行') + '）不是一金一水。');
+    }
+  }
 
   function selectedWx() {
     return [...document.querySelectorAll('#wxGrid input:checked')].map(x => x.value);
@@ -481,12 +537,17 @@ window.ZHU_MISMATCHES = [{"c":"肮","t":"骯","kx":10,"bz":14,"wx":"土","note":
         '<div><div>' + (ch.py || '') + '</div><div class="sub">' + (ch.d || '暂无释义') + '</div></div>' +
         '<div class="badges">' + badges.join('') + '</div>';
       div.addEventListener('click', () => {
-        if (role === 'mid') { state.mid = ch.c; state.midObj = ch; }
-        else { state.last = ch.c; state.lastObj = ch; }
-        updateCompose();
-        // re-mark selected without full rerender of both if possible
-        el.querySelectorAll('.char-item').forEach(n => n.classList.remove('selected'));
-        div.classList.add('selected');
+        setNotice('');
+        // 再次点击已选中的字 = 取消选择
+        if (role === 'mid') {
+          if (state.mid === ch.c) { state.mid = state.midObj = null; }
+          else { state.mid = ch.c; state.midObj = ch; }
+        } else {
+          if (state.last === ch.c) { state.last = state.lastObj = null; }
+          else { state.last = ch.c; state.lastObj = ch; }
+        }
+        enforcePair(role);
+        apply();
       });
       frag.appendChild(div);
     }
@@ -511,7 +572,34 @@ window.ZHU_MISMATCHES = [{"c":"肮","t":"骯","kx":10,"bz":14,"wx":"土","note":
       : '末字<strong>—</strong><span style="color:var(--muted);font-size:0.8rem;">点击右侧列表选择</span>';
 
     const name = '朱' + (mid ? mid.c : '？') + (last ? last.c : '？');
-    document.getElementById('fullName').textContent = name;
+    const fullEl = document.getElementById('fullName');
+    fullEl.textContent = name;
+    const stEl = document.getElementById('jsStatus');
+    const on = jsOn();
+    let cls = 'wait', txt = '';
+    const w = x => x ? x : '缺五行';
+    if (mid && last) {
+      if (isJinShui(mid, last)) { cls = 'ok'; txt = '✓ 一金一水：符合（中间字「' + mid.c + '」' + mid.wx + ' + 末字「' + last.c + '」' + last.wx + '）'; }
+      else {
+        cls = 'bad';
+        txt = '✗ 不是一金一水（中间字「' + mid.c + '」' + w(mid.wx) + ' + 末字「' + last.c + '」' + w(last.wx) + '）' +
+          (on ? '' : '　｜　一金一水限制已关闭，此组合仅供对照');
+      }
+    } else if (mid || last) {
+      const one = mid || last, roleN = mid ? '中间字' : '末字', otherN = mid ? '末字' : '中间字';
+      const want = oppWx(one.wx);
+      if (want) txt = '一金一水：已选' + roleN + '「' + one.c + '」属' + one.wx + '，' + otherN + (on ? '只列' : '须选') + '属' + want + '的字';
+      else txt = '一金一水：已选' + roleN + '「' + one.c + '」属' + w(one.wx) + '，不是金或水，无法组成一金一水';
+      if (!want) cls = 'bad';
+    } else {
+      txt = on ? '一金一水：要求中间字与末字一金一水（金+水 或 水+金），待选'
+               : '一金一水限制已关闭：不限制两字五行';
+      if (!on) cls = 'off';
+    }
+    if (!on && cls !== 'bad') { cls = 'off'; if (!(txt.indexOf('已关闭') >= 0)) txt += '　｜　限制已关闭'; }
+    stEl.className = 'js-status ' + cls;
+    stEl.textContent = txt;
+    fullEl.classList.toggle('full-name-bad', !!(mid && last && !isJinShui(mid, last)));
 
     if (!mid || !last) {
       document.getElementById('wuge').innerHTML = '';
@@ -576,17 +664,35 @@ window.ZHU_MISMATCHES = [{"c":"肮","t":"骯","kx":10,"bz":14,"wx":"土","note":
 
   function apply() {
     const st = currentStrokes();
-    const midArr = filterChars(st.mid);
-    const lastArr = filterChars(st.last);
+    let midArr = filterChars(st.mid);
+    let lastArr = filterChars(st.last);
+    enforcePair('mid');
+    let midNote = '', lastNote = '';
+    if (jsOn()) {
+      if (state.lastObj) {
+        const want = oppWx(state.lastObj.wx);
+        midArr = want ? midArr.filter(ch => ch.wx === want) : [];
+        midNote = want ? '已选末字「' + state.lastObj.c + '」属' + state.lastObj.wx + '，中间字只列属' + want + '的字'
+                       : '已选末字「' + state.lastObj.c + '」不是金或水，无法与任何字组成一金一水';
+      }
+      if (state.midObj) {
+        const want = oppWx(state.midObj.wx);
+        lastArr = want ? lastArr.filter(ch => ch.wx === want) : [];
+        lastNote = want ? '已选中间字「' + state.midObj.c + '」属' + state.midObj.wx + '，末字只列属' + want + '的字'
+                        : '已选中间字「' + state.midObj.c + '」不是金或水，无法与任何字组成一金一水';
+      }
+    }
     // If no stroke constraint at all, still show filtered pools but capped messaging
     renderCharList(document.getElementById('midList'), midArr, 'mid');
     renderCharList(document.getElementById('lastList'), lastArr, 'last');
     document.getElementById('midCount').textContent = String(midArr.length);
     document.getElementById('lastCount').textContent = String(lastArr.length);
     document.getElementById('filterStats').textContent =
+      (jsOn() ? '【一金一水：开】 ' : '【一金一水：关】 ') +
       '中间字 ' + midArr.length + ' · 末字 ' + lastArr.length +
       (st.fromCombo ? ' · 组合 ' + st.mid + '+' + st.last : ' · 自由笔画') +
-      ' · 字库 ' + ZHU_CHARS.length + ' · 常用 ' + ZHU_CHARS.filter(x=>x.cm).length;
+      ' · 字库 ' + ZHU_CHARS.length + ' · 常用 ' + ZHU_CHARS.filter(x=>x.cm).length +
+      (midNote ? ' ｜ ' + midNote : '') + (lastNote ? ' ｜ ' + lastNote : '');
     updateCompose();
   }
 
@@ -654,13 +760,22 @@ window.ZHU_MISMATCHES = [{"c":"肮","t":"骯","kx":10,"bz":14,"wx":"土","note":
     });
     document.getElementById('btnApply').addEventListener('click', apply);
     document.getElementById('btnResetPick').addEventListener('click', () => {
-      state.mid = state.last = null; state.midObj = state.lastObj = null; updateCompose(); apply();
+      state.mid = state.last = null; state.midObj = state.lastObj = null; setNotice(''); updateCompose(); apply();
     });
     ['commonOnly','needWuxing','q'].forEach(id => {
       document.getElementById(id).addEventListener('change', apply);
       document.getElementById(id).addEventListener('input', apply);
     });
     document.querySelectorAll('#wxGrid input, input[name="strokeSrc"]').forEach(el => el.addEventListener('change', apply));
+    document.getElementById('jinShuiPair').addEventListener('change', () => {
+      setNotice('');
+      if (jsOn() && state.midObj && state.lastObj && !isJinShui(state.midObj, state.lastObj)) {
+        const l = state.lastObj;
+        state.last = state.lastObj = null;
+        setNotice('已开启一金一水：末字「' + l.c + '」（' + (l.wx || '缺五行') + '）与中间字不是一金一水，已取消末字。');
+      }
+      apply();
+    });
     document.getElementById('midStrokeFree').addEventListener('change', () => {
       if (document.getElementById('midStrokeFree').value) document.getElementById('comboSelect').value = '';
       apply();
