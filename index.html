@@ -316,11 +316,22 @@ details.sancai-table summary { cursor: pointer; color: var(--muted); }
   margin-top: 2px;
 }
 .char-item.pinned {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   background: #fff7ed;
   border-left: 4px solid var(--accent);
   box-shadow: 0 2px 6px rgba(31,26,20,.12);
 }
 .char-item.pinned-out { background: #fffbeb; }
+.clear-picks {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
+  margin: 0 0 10px;
+}
+.clear-picks button { font-weight: 600; }
+.clear-picks button:not([disabled]) { border-color: #fdba74; background: #fff7ed; color: #9a3412; }
+.clear-picks button[disabled] { opacity: .45; cursor: default; }
+.clear-picks .hint { margin-top: 0; }
 </style>
 </head>
 <body>
@@ -440,6 +451,10 @@ details.sancai-table summary { cursor: pointer; color: var(--muted); }
       </details>
     </div>
 
+    <div class="clear-picks" style="margin-top:12px;">
+      <button type="button" id="btnClearPicks" disabled>一键清空</button>
+      <span class="hint" id="clearPicksHint">一键清空已选的中间字和末字，方便重新选；档位、一金一水、拼音搜索等筛选条件不变。</span>
+    </div>
     <div class="cols" style="margin-top:12px;">
       <div class="card">
         <h2>中间字候选 <span class="tag" id="midCount">0</span></h2>
@@ -954,6 +969,8 @@ window.ZHU_MISMATCHES = [{"c":"肮","t":"骯","kx":10,"bz":14,"wx":"土","note":
       ' · 末字 ' + lastArr.length + '（笔画 ' + ([...lastAllow].join('/') || '无') + '）' +
       ' · 字库 ' + ZHU_CHARS.length + ' · 常用 ' + ZHU_CHARS.filter(x=>x.cm).length +
       (midNote ? ' ｜ ' + midNote : '') + (lastNote ? ' ｜ ' + lastNote : '');
+    const cb = document.getElementById('btnClearPicks');
+    if (cb) cb.disabled = !(state.midObj || state.lastObj);
     updateCompose();
   }
 
@@ -1043,9 +1060,11 @@ window.ZHU_MISMATCHES = [{"c":"肮","t":"骯","kx":10,"bz":14,"wx":"土","note":
       apply();
     });
     document.getElementById('btnApply').addEventListener('click', apply);
-    document.getElementById('btnResetPick').addEventListener('click', () => {
+    const clearPicks = () => {
       state.mid = state.last = null; state.midObj = state.lastObj = null; setNotice(''); apply();
-    });
+    };
+    document.getElementById('btnResetPick').addEventListener('click', clearPicks);
+    document.getElementById('btnClearPicks').addEventListener('click', clearPicks);
     ['commonOnly','needWuxing','q'].forEach(id => {
       document.getElementById(id).addEventListener('change', apply);
       document.getElementById(id).addEventListener('input', apply);
