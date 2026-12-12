@@ -267,6 +267,19 @@ details.mismatch summary { cursor: pointer; color: var(--warn); }
 .js-status.wait { background: #f8fafc; color: var(--muted); }
 .js-status.off { background: #f3f4f6; color: var(--muted); }
 .full-name-bad { text-decoration: line-through; text-decoration-color: #fca5a5; color: #991b1b; }
+.match-status {
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  font-size: 0.9rem;
+  border: 1px solid var(--line);
+  background: #fff;
+  line-height: 1.5;
+}
+.match-status.ok { background: #ecfdf5; border-color: #6ee7b7; color: #065f46; }
+.match-status.bad { background: #fef2f2; border-color: #fca5a5; color: #991b1b; }
+.match-status.wait { background: #f8fafc; color: var(--muted); }
+.match-status .t { font-weight: 700; }
 </style>
 </head>
 <body>
@@ -323,13 +336,13 @@ details.mismatch summary { cursor: pointer; color: var(--warn); }
       </div>
 
       <div class="field">
-        <div class="label">具体组合（中间字画 + 末字画）</div>
+        <div class="label">具体组合（中间字画 + 末字画）<span style="color:var(--muted)">· 可选，手动锁定</span></div>
         <select id="comboSelect"></select>
-        <div class="hint" id="comboHint">选择后，右侧分别列出符合该笔画的中间字与末字。</div>
+        <div class="hint" id="comboHint"></div>
       </div>
 
       <div class="field">
-        <div class="label">或：按单字笔画粗筛（不绑组合）</div>
+        <div class="label">或：按单字笔画再收窄（只列当前档位吉数组合用到的笔画）</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
           <div>
             <div class="label">中间字笔画</div>
@@ -374,6 +387,7 @@ details.mismatch summary { cursor: pointer; color: var(--warn); }
       </div>
       <div class="name-big" id="fullName">朱？？</div>
       <div><span class="js-status wait" id="jsStatus">一金一水：待选</span></div>
+      <div class="match-status wait" id="matchStatus">笔画组合：待选</div>
       <div id="nameDetail" class="hint" style="margin-bottom:10px;"></div>
       <div class="grid5" id="wuge"></div>
       <div class="hint" id="sancaiLine" style="margin-top:8px;"></div>
@@ -467,6 +481,59 @@ window.ZHU_MISMATCHES = [{"c":"肮","t":"骯","kx":10,"bz":14,"wx":"土","note":
     }
   }
 
+  // ===== 档位组合范围（不指定具体组合时，按当前档位的全部具体组合自动匹配） =====
+  function tierValue() { return document.getElementById('tierSelect').value; }
+  function tierLabel() {
+    const t = tierValue();
+    if (t === 'all') return '全部档位';
+    const x = ZHU_COMBOS.tiers.find(y => String(y.tier) === t);
+    return x ? '「' + x.name + '」档' : t;
+  }
+  function tierCombos() {
+    const t = tierValue();
+    return ZHU_COMBOS.combinations.filter(c => t === 'all' || String(c.tier) === t);
+  }
+  function lockedCombo() {
+    const v = document.getElementById('comboSelect').value;
+    if (!v) return null;
+    return ZHU_COMBOS.combinations.find(c => c.pair === v) || null;
+  }
+  // 当前可选的具体组合：手动锁定时只有那一组，否则是当前档位的全部组合
+  function scopeCombos() {
+    const lc = lockedCombo();
+    return lc ? [lc] : tierCombos();
+  }
+  function scopeLabel() {
+    const lc = lockedCombo();
+    return lc ? '手动锁定的组合 ' + lc.pair : tierLabel();
+  }
+  function uniqSorted(a) { return [...new Set(a)].sort((x,y)=>x-y); }
+  // role 一侧允许的笔画。另一侧已选字时，只留能与它组成范围内某一具体组合的笔画；
+  // 另一侧未选字但设了自由笔画时，同样按该笔画收窄。
+  function allowedStrokes(role) {
+    const scope = scopeCombos();
+    let set;
+    if (role === 'mid') {
+      let ls = state.lastObj ? strokeOf(state.lastObj) : null;
+      if (ls == null) { const f = document.getElementById('lastStrokeFree').value; if (f) ls = +f; }
+      set = uniqSorted(scope.filter(c => ls == null || c.l === ls).map(c => c.m));
+    } else {
+      let ms = state.midObj ? strokeOf(state.midObj) : null;
+      if (ms == null) { const f = document.getElementById('midStrokeFree').value; if (f) ms = +f; }
+      set = uniqSorted(scope.filter(c => ms == null || c.m === ms).map(c => c.l));
+    }
+    const own = document.getElementById(role === 'mid' ? 'midStrokeFree' : 'lastStrokeFree').value;
+    if (own) set = set.filter(s => s === +own);
+    return set;
+  }
+  function findMatches(ms, ls) {
+    return scopeCombos().filter(c => c.m === ms && c.l === ls);
+  }
+  function comboDesc(c) {
+    return c.pair + '（' + c.tier_name.split('：')[0] + '档）　天' + c.天格 + c.天 + '　人' + c.人格 + c.人 +
+      '　地' + c.地格 + c.地 + '　外' + c.外格 + c.外 + '　总' + c.总格 + c.总 + '　三才' + c.三才;
+  }
+
   function selectedWx() {
     return [...document.querySelectorAll('#wxGrid input:checked')].map(x => x.value);
   }
@@ -482,7 +549,7 @@ window.ZHU_MISMATCHES = [{"c":"肮","t":"骯","kx":10,"bz":14,"wx":"土","note":
 
     return ZHU_CHARS.filter(ch => {
       const st = strokeOf(ch);
-      if (strokeWanted != null && st !== strokeWanted) return false;
+      if (strokeWanted != null && !(strokeWanted instanceof Set ? strokeWanted.has(st) : st === strokeWanted)) return false;
       if (commonOnly && !ch.cm) return false;
       if (needWx && !ch.wx) return false;
       if (!noWxFilter) {
@@ -605,6 +672,7 @@ window.ZHU_MISMATCHES = [{"c":"肮","t":"骯","kx":10,"bz":14,"wx":"土","note":
       document.getElementById('wuge').innerHTML = '';
       document.getElementById('nameDetail').textContent = '选齐中间字与末字后显示五格、三才与两字五行。';
       document.getElementById('sancaiLine').textContent = '';
+      updateMatch();
       return;
     }
     const ms = strokeOf(mid), ls = strokeOf(last);
@@ -635,38 +703,57 @@ window.ZHU_MISMATCHES = [{"c":"肮","t":"骯","kx":10,"bz":14,"wx":"土","note":
     if (!last.wx) detail.push('末字缺五行');
     document.getElementById('nameDetail').textContent = detail.join('；') || (mid.py + ' · ' + last.py);
 
-    // warn if current strokes don't match selected combo
-    const comboSel = document.getElementById('comboSelect').value;
-    if (comboSel) {
-      const [m,l] = comboSel.split('+').map(Number);
-      if (m !== ms || l !== ls) {
-        document.getElementById('nameDetail').textContent =
-          (document.getElementById('nameDetail').textContent ? document.getElementById('nameDetail').textContent + '；' : '') +
-          '注意：当前用字笔画为 ' + ms + '+' + ls + '，与所选组合 ' + m + '+' + l + ' 不一致（可能因笔画标准切换）。';
-      }
-    }
+    updateMatch();
   }
 
-  function currentStrokes() {
-    const comboVal = document.getElementById('comboSelect').value;
-    if (comboVal) {
-      const [m,l] = comboVal.split('+').map(Number);
-      return { mid: m, last: l, fromCombo: true };
+  // 自动匹配：两字选齐后，在当前档位（或手动锁定的组合）里找笔画对得上的具体组合
+  function updateMatch() {
+    const el = document.getElementById('matchStatus');
+    const mid = state.midObj, last = state.lastObj;
+    const lc = lockedCombo();
+    const where = lc ? '手动锁定的组合 ' + lc.pair : tierLabel();
+    let cls = 'wait', html = '';
+    if (mid && last) {
+      const ms = strokeOf(mid), ls = strokeOf(last);
+      const hits = findMatches(ms, ls);
+      const jsBad = jsOn() && !isJinShui(mid, last);
+      if (hits.length) {
+        cls = jsBad ? 'bad' : 'ok';
+        html = '<span class="t">' + (jsBad ? '✗' : '✓') + ' 自动匹配到' + (lc ? '' : where + '的') + '具体组合：</span>' +
+          hits.map(comboDesc).join('；') +
+          (jsBad ? '<br/>但两字不是一金一水，不算合格。' : '');
+      } else {
+        cls = 'bad';
+        const anyTier = ZHU_COMBOS.combinations.filter(c => c.m === ms && c.l === ls);
+        html = '<span class="t">✗ ' + where + '没有匹配到吉数组合</span>：用字笔画 ' + ms + '+' + ls + ' 不在' + where + '的具体组合中，不算合格。';
+        if (anyTier.length) {
+          html += '<br/>（' + ms + '+' + ls + ' 属于「' + anyTier[0].tier_name.split('：')[0] + '」档' +
+            (lc ? '，取消手动锁定或切换档位后可匹配' : '，切换到该档位或「全部档位」后可匹配') + '）';
+        } else {
+          html += '<br/>（' + ms + '+' + ls + ' 不在任何已保存的吉数组合中）';
+        }
+      }
+    } else if (mid || last) {
+      const one = mid || last, otherN = mid ? '末字' : '中间字';
+      const allow = allowedStrokes(mid ? 'last' : 'mid');
+      html = '笔画组合：不指定具体组合时按' + where + '自动匹配。已选「' + one.c + '」' + strokeOf(one) + '画，' +
+        otherN + '可选笔画：' + (allow.length ? allow.join('、') + ' 画' : '无') + '。两字选齐后显示匹配到的具体组合。';
+      if (lc) html = html.replace('不指定具体组合时按', '当前按');
+    } else {
+      html = lc
+        ? '笔画组合：已手动锁定 ' + lc.pair + '。可在「具体组合」里改回不指定，改为选字后自动匹配。'
+        : '笔画组合：不指定具体组合，按' + where + '自动匹配。两字选齐后显示匹配到的具体组合、五格、三才与档位。';
     }
-    const mf = document.getElementById('midStrokeFree').value;
-    const lf = document.getElementById('lastStrokeFree').value;
-    return {
-      mid: mf === '' ? null : +mf,
-      last: lf === '' ? null : +lf,
-      fromCombo: false
-    };
+    el.className = 'match-status ' + cls;
+    el.innerHTML = html;
   }
 
   function apply() {
-    const st = currentStrokes();
-    let midArr = filterChars(st.mid);
-    let lastArr = filterChars(st.last);
     enforcePair('mid');
+    const midAllow = new Set(allowedStrokes('mid'));
+    const lastAllow = new Set(allowedStrokes('last'));
+    let midArr = filterChars(midAllow);
+    let lastArr = filterChars(lastAllow);
     let midNote = '', lastNote = '';
     if (jsOn()) {
       if (state.lastObj) {
@@ -682,15 +769,16 @@ window.ZHU_MISMATCHES = [{"c":"肮","t":"骯","kx":10,"bz":14,"wx":"土","note":
                         : '已选中间字「' + state.midObj.c + '」不是金或水，无法与任何字组成一金一水';
       }
     }
-    // If no stroke constraint at all, still show filtered pools but capped messaging
     renderCharList(document.getElementById('midList'), midArr, 'mid');
     renderCharList(document.getElementById('lastList'), lastArr, 'last');
     document.getElementById('midCount').textContent = String(midArr.length);
     document.getElementById('lastCount').textContent = String(lastArr.length);
+    const lc = lockedCombo();
     document.getElementById('filterStats').textContent =
       (jsOn() ? '【一金一水：开】 ' : '【一金一水：关】 ') +
-      '中间字 ' + midArr.length + ' · 末字 ' + lastArr.length +
-      (st.fromCombo ? ' · 组合 ' + st.mid + '+' + st.last : ' · 自由笔画') +
+      (lc ? '【手动锁定 ' + lc.pair + '】 ' : '【' + tierLabel() + ' · 不指定组合，自动匹配】 ') +
+      '中间字 ' + midArr.length + '（笔画 ' + ([...midAllow].join('/') || '无') + '）' +
+      ' · 末字 ' + lastArr.length + '（笔画 ' + ([...lastAllow].join('/') || '无') + '）' +
       ' · 字库 ' + ZHU_CHARS.length + ' · 常用 ' + ZHU_CHARS.filter(x=>x.cm).length +
       (midNote ? ' ｜ ' + midNote : '') + (lastNote ? ' ｜ ' + lastNote : '');
     updateCompose();
@@ -699,12 +787,39 @@ window.ZHU_MISMATCHES = [{"c":"肮","t":"骯","kx":10,"bz":14,"wx":"土","note":
   function fillComboSelect() {
     const tier = document.getElementById('tierSelect').value;
     const sel = document.getElementById('comboSelect');
+    const prev = sel.value;
     const list = ZHU_COMBOS.combinations.filter(c => tier === 'all' || String(c.tier) === tier);
-    sel.innerHTML = '<option value="">（不指定组合，用下方自由笔画）</option>' + list.map(c => {
+    sel.innerHTML = '<option value="">（不指定组合，选字后自动匹配' + (tier === 'all' ? '任意档位' : tierLabel()) + '的具体组合）</option>' + list.map(c => {
       return '<option value="' + c.pair + '">[' + c.tier + '] ' + c.pair +
         '　总' + c.总格 + c.总 + '　人' + c.人格 + c.人 + '　地' + c.地格 + c.地 +
         '　外' + c.外格 + c.外 + '　三才' + c.三才 + '</option>';
     }).join('');
+    if (prev && list.some(c => c.pair === prev)) sel.value = prev;
+    updateComboHint();
+  }
+
+  function updateComboHint() {
+    const c = lockedCombo();
+    const el = document.getElementById('comboHint');
+    if (c) {
+      el.textContent = '已手动锁定 ' + c.pair + '：天' + c.天格 + c.天 + '　人' + c.人格 + c.人 + '　地' + c.地格 + c.地 +
+        '　外' + c.外格 + c.外 + '　总' + c.总格 + c.总 + '　三才' + c.三才 + '　' + c.tier_name;
+    } else {
+      el.textContent = '默认不指定组合：候选字只保留能出现在' + (tierValue() === 'all' ? '任意档位' : tierLabel()) +
+        '某一具体组合里的笔画；选定一个字后，另一边只保留能与它组成该档位某一具体组合的字；两字选齐后自动显示匹配到的具体组合。需要时也可在此手动锁定某一组。';
+    }
+  }
+
+  // 自由笔画只列当前范围（档位 / 手动锁定组合）里该位置用到的笔画，避免放进非吉笔画的字
+  function fillFreeStrokes() {
+    const scope = scopeCombos();
+    const sets = { midStrokeFree: uniqSorted(scope.map(c => c.m)), lastStrokeFree: uniqSorted(scope.map(c => c.l)) };
+    for (const id of ['midStrokeFree','lastStrokeFree']) {
+      const s = document.getElementById(id);
+      const prev = s.value;
+      s.innerHTML = '<option value="">不限</option>' + sets[id].map(n => '<option value="' + n + '">' + n + ' 画</option>').join('');
+      if (prev && sets[id].includes(+prev)) s.value = prev;
+    }
   }
 
   function init() {
@@ -716,17 +831,12 @@ window.ZHU_MISMATCHES = [{"c":"肮","t":"骯","kx":10,"bz":14,"wx":"土","note":
     tierSel.innerHTML =
       '<option value="all">全部档位（114）</option>' +
       ZHU_COMBOS.tiers.map(t => '<option value="' + t.tier + '">' + t.name + '（档' + t.tier + ' · ' + t.count + '组）</option>').join('');
-    fillComboSelect();
 
-    const strokes = [...new Set(ZHU_COMBOS.combinations.flatMap(c => [c.m, c.l]))].sort((a,b)=>a-b);
-    for (const id of ['midStrokeFree','lastStrokeFree']) {
-      const s = document.getElementById(id);
-      for (let i=1;i<=32;i++) {
-        const o = document.createElement('option');
-        o.value = String(i); o.textContent = i + ' 画' + (strokes.includes(i)?'':'');
-        s.appendChild(o);
-      }
-    }
+    // default: 首选档，不指定具体组合
+    tierSel.value = '1';
+    document.getElementById('comboSelect').value = '';
+    fillComboSelect();
+    fillFreeStrokes();
 
     document.getElementById('dataNote').innerHTML =
       '字库 <strong>' + ZHU_CHARS.length + '</strong> 字（康熙笔画 1–32）；' +
@@ -735,7 +845,8 @@ window.ZHU_MISMATCHES = [{"c":"肮","t":"骯","kx":10,"bz":14,"wx":"土","note":
       '缺五行 <strong>' + ZHU_CHARS.filter(x=>!x.wx).length + '</strong>；' +
       '两套笔画不一致 <strong>' + (ZHU_MISMATCHES||[]).length + '</strong>。<br/>' +
       '包版本：' + (ZHU_META && ZHU_META.package) + '。<br/>' +
-      '组合规则：天格固定 7（吉）；人、地、外、总均至少为吉；总格优先。';
+      '组合规则：天格固定 7（吉）；人、地、外、总均至少为吉；总格优先。<br/>' +
+      '默认不指定具体组合：按所选档位（默认「首选」）的全部具体组合筛选候选字，选字后自动匹配同档位的具体组合，不列出任何吉数组合用不到的笔画。';
 
     document.getElementById('mmCount').textContent = String((ZHU_MISMATCHES||[]).length);
     document.getElementById('mmList').innerHTML = (ZHU_MISMATCHES||[]).slice(0,500).map(m =>
@@ -743,24 +854,24 @@ window.ZHU_MISMATCHES = [{"c":"肮","t":"骯","kx":10,"bz":14,"wx":"土","note":
       (m.note ? '　' + m.note : '') + '</div>'
     ).join('') + ((ZHU_MISMATCHES||[]).length > 500 ? '<div>…其余略</div>' : '');
 
-    tierSel.addEventListener('change', fillComboSelect);
+    tierSel.addEventListener('change', () => {
+      setNotice('');
+      fillComboSelect();
+      fillFreeStrokes();
+      apply();
+    });
     document.getElementById('comboSelect').addEventListener('change', () => {
-      const v = document.getElementById('comboSelect').value;
-      if (v) {
+      if (document.getElementById('comboSelect').value) {
         document.getElementById('midStrokeFree').value = '';
         document.getElementById('lastStrokeFree').value = '';
-        const c = ZHU_COMBOS.combinations.find(x => x.pair === v);
-        if (c) {
-          document.getElementById('comboHint').textContent =
-            '天' + c.天格 + c.天 + '　人' + c.人格 + c.人 + '　地' + c.地格 + c.地 +
-            '　外' + c.外格 + c.外 + '　总' + c.总格 + c.总 + '　三才' + c.三才 + '　' + c.tier_name;
-        }
       }
+      updateComboHint();
+      fillFreeStrokes();
       apply();
     });
     document.getElementById('btnApply').addEventListener('click', apply);
     document.getElementById('btnResetPick').addEventListener('click', () => {
-      state.mid = state.last = null; state.midObj = state.lastObj = null; setNotice(''); updateCompose(); apply();
+      state.mid = state.last = null; state.midObj = state.lastObj = null; setNotice(''); apply();
     });
     ['commonOnly','needWuxing','q'].forEach(id => {
       document.getElementById(id).addEventListener('change', apply);
@@ -778,21 +889,16 @@ window.ZHU_MISMATCHES = [{"c":"肮","t":"骯","kx":10,"bz":14,"wx":"土","note":
     });
     document.getElementById('midStrokeFree').addEventListener('change', () => {
       if (document.getElementById('midStrokeFree').value) document.getElementById('comboSelect').value = '';
+      updateComboHint();
       apply();
     });
     document.getElementById('lastStrokeFree').addEventListener('change', () => {
       if (document.getElementById('lastStrokeFree').value) document.getElementById('comboSelect').value = '';
+      updateComboHint();
       apply();
     });
 
-    // default: first tier-1 combo
-    const first = ZHU_COMBOS.combinations.find(c => c.tier === 1);
-    if (first) {
-      document.getElementById('tierSelect').value = '1';
-      fillComboSelect();
-      document.getElementById('comboSelect').value = first.pair;
-      document.getElementById('comboSelect').dispatchEvent(new Event('change'));
-    } else apply();
+    apply();
   }
 
   init();
