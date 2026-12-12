@@ -303,6 +303,12 @@ details.sancai-table summary { cursor: pointer; color: var(--muted); }
 .sc-table span.good { background: #f0fdf4; color: #166534; }
 .sc-table span.mid { background: #fef9c3; color: #854d0e; }
 .sc-table span.bad { background: #fee2e2; color: #991b1b; }
+.col-search { margin: 0 0 8px; }
+.col-search .cs-row { display: flex; gap: 6px; align-items: center; }
+.col-search input[type="search"] { flex: 1; min-width: 0; }
+.col-search .cs-clear { flex: none; padding: 7px 10px; font-size: 0.85rem; }
+.col-search .cs-clear[disabled] { opacity: .45; cursor: default; }
+.col-search .hint { margin-top: 4px; }
 </style>
 </head>
 <body>
@@ -425,10 +431,24 @@ details.sancai-table summary { cursor: pointer; color: var(--muted); }
     <div class="cols" style="margin-top:12px;">
       <div class="card">
         <h2>中间字候选 <span class="tag" id="midCount">0</span></h2>
+        <div class="col-search">
+          <div class="cs-row">
+            <input type="search" id="midSearch" placeholder="拼音或汉字，如 bo / 博" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="中间字候选拼音搜索" />
+            <button type="button" class="cs-clear" id="midSearchClear">清空</button>
+          </div>
+          <div class="hint" id="midSearchHint">本栏拼音搜索：输入拼音（不带声调，可只输开头，如 bo）或汉字，只筛选本栏。</div>
+        </div>
         <div class="char-list" id="midList"><div class="empty">请先选择笔画组合或条件</div></div>
       </div>
       <div class="card">
         <h2>末字候选 <span class="tag" id="lastCount">0</span></h2>
+        <div class="col-search">
+          <div class="cs-row">
+            <input type="search" id="lastSearch" placeholder="拼音或汉字，如 bo / 博" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="末字候选拼音搜索" />
+            <button type="button" class="cs-clear" id="lastSearchClear">清空</button>
+          </div>
+          <div class="hint" id="lastSearchHint">本栏拼音搜索：输入拼音（不带声调，可只输开头，如 bo）或汉字，只筛选本栏。</div>
+        </div>
         <div class="char-list" id="lastList"><div class="empty">请先选择笔画组合或条件</div></div>
       </div>
     </div>
@@ -609,9 +629,51 @@ window.ZHU_MISMATCHES = [{"c":"肮","t":"骯","kx":10,"bz":14,"wx":"土","note":
     });
   }
 
+  // ===== 候选栏拼音搜索：每栏一个搜索框，只在本栏现有筛选结果上再缩小 =====
+  const colSearch = { mid: '', last: '' };
+  function normPy(s) {
+    // 先把 ü 记成 v，再去掉声调，这样 lv 与 lü 都能搜到 ü 音的字
+    return String(s || '').normalize('NFD').replace(/u\u0308/g, 'v').replace(/\u00fc/g, 'v')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase().replace(/\u0251/g, 'a').replace(/\u0261/g, 'g');
+  }
+  // 一个字的全部读音（页面字典拼音；多音时以空格或逗号分隔），去掉声调
+  function readingsOf(ch) {
+    const py = ch.py || '';
+    if (!py.trim()) return [];
+    return py.split(/[\s,，\/;；、]+/).map(normPy).map(x => x.replace(/[^a-z]/g, '')).filter(Boolean);
+  }
+  function colSearchMatch(ch, raw) {
+    const q = String(raw || '').trim();
+    if (!q) return true;
+    // 直接输入汉字：按汉字（含繁体）筛选
+    if (/[^a-zA-ZvüÜ\u00fc\u0300-\u036f\s'’]/.test(q.normalize('NFD'))) {
+      return ch.c.includes(q) || (!!ch.t && ch.t.includes(q));
+    }
+    // 拼音：不带声调，前缀匹配；任一读音命中即可；缺拼音的字不因拼音命中
+    let qn = normPy(q).replace(/[\s'’]/g, '');
+    if (!qn) return true;
+    qn = qn.replace(/ü/g, 'v');
+    const reads = readingsOf(ch);
+    if (reads.some(r => r.startsWith(qn))) return true;
+    return false;
+  }
+  function updateColSearchUI(role, shown, total) {
+    const q = colSearch[role].trim();
+    const hint = document.getElementById(role + 'SearchHint');
+    const btn = document.getElementById(role + 'SearchClear');
+    btn.disabled = !q;
+    hint.textContent = q
+      ? '搜索「' + q + '」：本栏显示 ' + shown + ' / ' + total + ' 个。清空后恢复原来的候选。'
+      : '本栏拼音搜索：输入拼音（不带声调，可只输开头，如 bo）或汉字，只筛选本栏。';
+  }
+
   function renderCharList(el, arr, role) {
     if (!arr.length) {
-      el.innerHTML = '<div class="empty">无匹配字。可放宽五行/常用/笔画标准。</div>';
+      const sq = colSearch[role] ? colSearch[role].trim() : '';
+      el.innerHTML = sq
+        ? '<div class="empty">本栏搜索「' + sq.replace(/[<&]/g, '') + '」没有匹配的字。清空本栏搜索可恢复原来的候选。</div>'
+        : '<div class="empty">无匹配字。可放宽五行/常用/笔画标准。</div>';
       return;
     }
     const frag = document.createDocumentFragment();
@@ -828,10 +890,14 @@ window.ZHU_MISMATCHES = [{"c":"肮","t":"骯","kx":10,"bz":14,"wx":"土","note":
                         : '已选中间字「' + state.midObj.c + '」不是金或水，无法与任何字组成一金一水';
       }
     }
-    renderCharList(document.getElementById('midList'), midArr, 'mid');
-    renderCharList(document.getElementById('lastList'), lastArr, 'last');
-    document.getElementById('midCount').textContent = String(midArr.length);
-    document.getElementById('lastCount').textContent = String(lastArr.length);
+    const midShown = midArr.filter(ch => colSearchMatch(ch, colSearch.mid));
+    const lastShown = lastArr.filter(ch => colSearchMatch(ch, colSearch.last));
+    renderCharList(document.getElementById('midList'), midShown, 'mid');
+    renderCharList(document.getElementById('lastList'), lastShown, 'last');
+    document.getElementById('midCount').textContent = colSearch.mid.trim() ? midShown.length + ' / ' + midArr.length : String(midArr.length);
+    document.getElementById('lastCount').textContent = colSearch.last.trim() ? lastShown.length + ' / ' + lastArr.length : String(lastArr.length);
+    updateColSearchUI('mid', midShown.length, midArr.length);
+    updateColSearchUI('last', lastShown.length, lastArr.length);
     const lc = lockedCombo();
     document.getElementById('filterStats').textContent =
       (jsOn() ? '【一金一水：开】 ' : '【一金一水：关】 ') +
@@ -955,6 +1021,17 @@ window.ZHU_MISMATCHES = [{"c":"肮","t":"骯","kx":10,"bz":14,"wx":"土","note":
       if (document.getElementById('lastStrokeFree').value) document.getElementById('comboSelect').value = '';
       updateComboHint();
       apply();
+    });
+
+    ['mid', 'last'].forEach(role => {
+      const inp = document.getElementById(role + 'Search');
+      const onIn = () => { colSearch[role] = inp.value; apply(); };
+      inp.addEventListener('input', onIn);
+      inp.addEventListener('change', onIn);
+      inp.addEventListener('search', onIn);
+      document.getElementById(role + 'SearchClear').addEventListener('click', () => {
+        inp.value = ''; colSearch[role] = ''; apply(); inp.focus();
+      });
     });
 
     document.getElementById('sancaiTable').innerHTML = Object.keys(SANCAI_SCORE).map(k =>
