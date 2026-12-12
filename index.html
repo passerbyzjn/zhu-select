@@ -392,7 +392,7 @@ details.m-fold[open] > summary::before { content: '\25BE '; }
   .col-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0 0 10px; }
   .col-tabs {
     position: sticky;
-    top: 52px;
+    top: var(--mnb-h, 52px);
     z-index: 25;
     background: rgba(246,243,236,.94);
     padding: 6px 0;
@@ -1396,6 +1396,17 @@ window.ZHU_MISMATCHES = [{"c":"肮","t":"骯","kx":10,"bz":14,"wx":"土","note":
     }
     window.addEventListener('resize', syncFoldOpen);
     syncFoldOpen();
+    // mobile-ui: 让中间字/末字切换按钮的 sticky 位置跟随当前组合栏实际高度，避免两行时被盖住
+    const syncTabsTop = () => {
+      const bar = document.getElementById('mobileNamebar');
+      if (!bar || getComputedStyle(bar).display === 'none') return;
+      document.documentElement.style.setProperty('--mnb-h', Math.round(bar.getBoundingClientRect().height) + 'px');
+    };
+    if (window.ResizeObserver) { const ro = new ResizeObserver(syncTabsTop); const b0 = document.getElementById('mobileNamebar'); if (b0) ro.observe(b0); }
+    window.addEventListener('resize', syncTabsTop);
+    syncTabsTop();
+    const _umb = updateMobileNamebar;
+    updateMobileNamebar = function() { _umb.apply(this, arguments); syncTabsTop(); };
     const _uc = updateCompose;
     updateCompose = function() { _uc.apply(this, arguments); updateMobileNamebar(); };
   })();
