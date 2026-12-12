@@ -280,6 +280,29 @@ details.mismatch summary { cursor: pointer; color: var(--warn); }
 .match-status.bad { background: #fef2f2; border-color: #fca5a5; color: #991b1b; }
 .match-status.wait { background: #f8fafc; color: var(--muted); }
 .match-status .t { font-weight: 700; }
+.sancai-score {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+.sancai-score .sc-cfg { font-size: 1.15rem; font-weight: 700; letter-spacing: 0.08em; }
+.sancai-score .sc-grade { font-size: 1.15rem; font-weight: 800; padding: 2px 10px; border-radius: 999px; background: rgba(255,255,255,.7); }
+.sancai-score .sc-src { flex-basis: 100%; font-size: 0.78rem; color: var(--muted); }
+.sancai-score.great { background: #ecfdf5; border-color: #6ee7b7; color: #14532d; }
+.sancai-score.good { background: #f0fdf4; border-color: #bbf7d0; color: #166534; }
+.sancai-score.mid { background: #fffbeb; border-color: #fcd34d; color: #854d0e; }
+.sancai-score.bad { background: #fef2f2; border-color: #fca5a5; color: #991b1b; }
+details.sancai-table { margin-top: 8px; font-size: 0.85rem; }
+details.sancai-table summary { cursor: pointer; color: var(--muted); }
+.sc-table { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.sc-table span { padding: 2px 8px; border-radius: 999px; background: var(--chip); font-size: 0.78rem; }
+.sc-table span.great { background: #dcfce7; color: #14532d; font-weight: 700; }
+.sc-table span.good { background: #f0fdf4; color: #166534; }
+.sc-table span.mid { background: #fef9c3; color: #854d0e; }
+.sc-table span.bad { background: #fee2e2; color: #991b1b; }
 </style>
 </head>
 <body>
@@ -390,7 +413,13 @@ details.mismatch summary { cursor: pointer; color: var(--warn); }
       <div class="match-status wait" id="matchStatus">笔画组合：待选</div>
       <div id="nameDetail" class="hint" style="margin-bottom:10px;"></div>
       <div class="grid5" id="wuge"></div>
+      <div class="sancai-score" id="sancaiScore" style="display:none;"></div>
       <div class="hint" id="sancaiLine" style="margin-top:8px;"></div>
+      <details class="sancai-table">
+        <summary>查看朱姓三才配置吉凶表（评分依据，仅供查阅）</summary>
+        <div class="hint" style="margin:6px 0;">评分只采用「三才配置吉凶表」里的文字档位（大吉、吉、中吉、吉多于凶、吉凶参半、凶多于吉、大凶），不按五行生克自行推算，也不给数字分数。朱姓天格固定 7，天才固定为金。此表仅供查看，不参与筛选。</div>
+        <div id="sancaiTable" class="sc-table"></div>
+      </details>
     </div>
 
     <div class="cols" style="margin-top:12px;">
@@ -672,6 +701,8 @@ window.ZHU_MISMATCHES = [{"c":"肮","t":"骯","kx":10,"bz":14,"wx":"土","note":
       document.getElementById('wuge').innerHTML = '';
       document.getElementById('nameDetail').textContent = '选齐中间字与末字后显示五格、三才与两字五行。';
       document.getElementById('sancaiLine').textContent = '';
+      document.getElementById('sancaiScore').style.display = 'none';
+      document.getElementById('sancaiScore').innerHTML = '';
       updateMatch();
       return;
     }
@@ -690,6 +721,7 @@ window.ZHU_MISMATCHES = [{"c":"肮","t":"骯","kx":10,"bz":14,"wx":"土","note":
     }).join('');
 
     const sc = strokeWx(tian) + strokeWx(ren) + strokeWx(di);
+    renderSancaiScore(sc, tian, ren, di);
     document.getElementById('sancaiLine').textContent =
       '三才（按格数尾数）：' + sc +
       '　｜　名字两字五行：' + (mid.wx || '缺') + ' + ' + (last.wx || '缺') +
@@ -704,6 +736,33 @@ window.ZHU_MISMATCHES = [{"c":"肮","t":"骯","kx":10,"bz":14,"wx":"土","note":
     document.getElementById('nameDetail').textContent = detail.join('；') || (mid.py + ' · ' + last.py);
 
     updateMatch();
+  }
+
+  // ===== 三才评分：查常见「三才配置吉凶表」的文字档位，不按五行生克推算，不给数字分数 =====
+  const SANCAI_SCORE = {
+    '金木木': '凶多于吉', '金木火': '凶多于吉', '金木土': '凶多于吉', '金木金': '大凶', '金木水': '凶多于吉',
+    '金火木': '凶多于吉', '金火火': '吉凶参半', '金火土': '吉凶参半', '金火金': '大凶', '金火水': '大凶',
+    '金土木': '中吉', '金土火': '大吉', '金土土': '大吉', '金土金': '大吉', '金土水': '吉多于凶',
+    '金金木': '大凶', '金金火': '大凶', '金金土': '大吉', '金金金': '中吉', '金金水': '中吉',
+    '金水木': '大吉', '金水火': '凶多于吉', '金水土': '吉', '金水金': '大吉', '金水水': '中吉'
+  };
+  function sancaiScoreClass(g) {
+    if (g === '大吉') return 'great';
+    if (g === '吉' || g === '中吉' || g === '吉多于凶') return 'good';
+    if (g === '吉凶参半') return 'mid';
+    return 'bad';
+  }
+  // 选定中间字和末字后直接显示：三才配置与评分吉凶一起出来，不需要展开或再点
+  function renderSancaiScore(sc, tian, ren, di) {
+    const el = document.getElementById('sancaiScore');
+    const g = SANCAI_SCORE[sc];
+    el.style.display = '';
+    el.className = 'sancai-score ' + (g ? sancaiScoreClass(g) : 'bad');
+    el.innerHTML =
+      '<span class="sc-cfg">三才 ' + sc + '</span>' +
+      '<span class="sc-grade">三才评分：' + (g || '表中未列') + '</span>' +
+      '<span class="sc-src">天' + tian + '·' + strokeWx(tian) + '　人' + ren + '·' + strokeWx(ren) + '　地' + di + '·' + strokeWx(di) +
+      '　｜　评分按「三才配置吉凶表」查得，不是按五行生克推算</span>';
   }
 
   // 自动匹配：两字选齐后，在当前档位（或手动锁定的组合）里找笔画对得上的具体组合
@@ -897,6 +956,9 @@ window.ZHU_MISMATCHES = [{"c":"肮","t":"骯","kx":10,"bz":14,"wx":"土","note":
       updateComboHint();
       apply();
     });
+
+    document.getElementById('sancaiTable').innerHTML = Object.keys(SANCAI_SCORE).map(k =>
+      '<span class="' + sancaiScoreClass(SANCAI_SCORE[k]) + '">' + k + '：' + SANCAI_SCORE[k] + '</span>').join('');
 
     apply();
   }
