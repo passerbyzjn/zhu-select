@@ -390,6 +390,14 @@ details.m-fold[open] > summary::before { content: '\25BE '; }
   .char-item .badges { gap: 3px; }
   .badge { font-size: 0.68rem; padding: 2px 5px; }
   .col-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0 0 10px; }
+  .col-tabs {
+    position: sticky;
+    top: 52px;
+    z-index: 25;
+    background: rgba(246,243,236,.94);
+    padding: 6px 0;
+    backdrop-filter: blur(8px);
+  }
   .col-tabs button { min-height: 44px; font-weight: 700; border-radius: 10px; background: #fff; }
   .col-tabs button.active { background: var(--ink); color: #fff; border-color: var(--ink); }
   .col-tabs button .n { font-weight: 600; opacity: .85; font-size: 0.85em; }
