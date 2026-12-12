@@ -340,6 +340,99 @@ details.sancai-table summary { cursor: pointer; color: var(--muted); }
 .sancai-filter-status.ok { background: #dcfce7; color: #14532d; }
 .sancai-filter-status.bad { background: #fee2e2; color: #991b1b; font-weight: 600; }
 .sancai-filter-status.wait { background: #f5f5f4; color: #44403c; }
+/* mobile-ui-v1 */
+.mobile-namebar { display: none; }
+.filters-toggle { display: none; }
+.filters-summary { display: none; }
+.col-tabs { display: none; }
+details.m-fold > summary { list-style: none; cursor: pointer; color: var(--muted); font-size: 0.78rem; margin-top: 4px; user-select: none; }
+details.m-fold > summary::-webkit-details-marker { display: none; }
+details.m-fold > summary::before { content: '\25B8 '; }
+details.m-fold[open] > summary::before { content: '\25BE '; }
+@media (max-width: 920px) {
+  .side-scroll { position: static !important; max-height: none !important; overflow: visible !important; top: auto !important; }
+  header { padding: 12px 14px 4px; }
+  header h1 { font-size: 1.25rem; }
+  .banner { font-size: 0.85rem; padding: 8px 10px; margin: 8px 0 10px; }
+  .meta { font-size: 0.82rem; gap: 4px 12px; }
+  main { padding: 0 12px 28px; gap: 12px; }
+  .filters-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 0; }
+  .filters-head h2 { margin: 0; flex: 1; min-width: 0; }
+  .filters-toggle { display: inline-flex; align-items: center; justify-content: center; flex: none; min-height: 40px; min-width: 72px; padding: 8px 12px; font-weight: 700; border-color: #fdba74; background: #fff7ed; color: #9a3412; }
+  .filters-toggle[aria-expanded="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .filters-summary { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  #filters.filters-collapsed .filters-body { display: none; }
+  #filters:not(.filters-collapsed) .filters-summary { display: none; }
+  .fchip { font-size: 0.75rem; padding: 4px 8px; border-radius: 999px; background: var(--chip); color: var(--ink); border: 1px solid var(--line); line-height: 1.3; }
+  .fchip.on { background: #ecfdf5; border-color: #6ee7b7; color: #065f46; font-weight: 600; }
+  .fchip.warn { background: #fff7ed; border-color: #fdba74; color: #9a3412; }
+  details.m-fold { margin-top: 4px; }
+  details.m-fold > summary { display: list-item; padding: 6px 0; min-height: 32px; }
+  details.m-fold .hint { margin-top: 2px; }
+  .mobile-namebar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; position: sticky; top: 0; z-index: 30; margin: 0 0 10px; padding: 8px 10px; background: rgba(255,253,248,.96); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 4px 14px rgba(31,26,20,.08); backdrop-filter: blur(8px); }
+  .mobile-namebar .mnb-name { font-size: 1.25rem; font-weight: 800; letter-spacing: 0.1em; line-height: 1.2; }
+  .mobile-namebar .mnb-meta { flex: 1 1 120px; min-width: 0; font-size: 0.78rem; color: var(--muted); line-height: 1.35; }
+  .mobile-namebar .mnb-sc { font-size: 0.78rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: var(--chip); }
+  .mobile-namebar .mnb-sc.great { background: #dcfce7; color: #14532d; }
+  .mobile-namebar .mnb-sc.good { background: #f0fdf4; color: #166534; }
+  .mobile-namebar .mnb-sc.mid { background: #fef9c3; color: #854d0e; }
+  .mobile-namebar .mnb-sc.bad { background: #fee2e2; color: #991b1b; }
+  .mobile-namebar button { flex: none; min-height: 36px; padding: 6px 10px; font-size: 0.85rem; font-weight: 600; }
+  .mobile-namebar button:not([disabled]) { border-color: #fdba74; background: #fff7ed; color: #9a3412; }
+  .compose .name-big { font-size: 1.55rem; margin: 2px 0 8px; }
+  .compose .picked .slot { min-width: 96px; padding: 6px 8px; }
+  .compose .picked .slot strong { font-size: 1.2rem; }
+  .char-list { max-height: min(58vh, 520px); }
+  .char-item { grid-template-columns: 38px 1fr auto; gap: 6px; padding: 7px 8px; align-items: center; }
+  .char-item .glyph { font-size: 1.4rem; }
+  .char-item .sub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; font-size: 0.74rem; }
+  .char-item.selected .sub, .char-item.pinned .sub, .char-item.expanded .sub { display: block; -webkit-line-clamp: unset; overflow: visible; }
+  .char-item .badges { gap: 3px; }
+  .badge { font-size: 0.68rem; padding: 2px 5px; }
+  .col-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0 0 10px; }
+  .col-tabs button { min-height: 44px; font-weight: 700; border-radius: 10px; background: #fff; }
+  .col-tabs button.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .col-tabs button .n { font-weight: 600; opacity: .85; font-size: 0.85em; }
+  .cols.tab-mid > .card:last-child { display: none; }
+  .cols.tab-last > .card:first-child { display: none; }
+  select, input[type="search"], input[type="text"] { font-size: 16px !important; padding: 10px 12px; min-height: 44px; }
+  .btn, button, .cs-clear { min-height: 40px; padding: 9px 12px; }
+  .wx-grid label { padding: 10px 8px; min-height: 42px; display: flex; align-items: center; gap: 6px; }
+  label.row, .row { min-height: 36px; }
+  .sancai-filter .row { min-height: 40px; padding: 4px 0; }
+  .clear-picks { margin-bottom: 8px !important; }
+  .clear-picks .hint { font-size: 0.74rem; }
+}
+@media (min-width: 921px) {
+  .filters-toggle { display: none !important; }
+  .filters-summary { display: none !important; }
+  .mobile-namebar { display: none !important; }
+  .col-tabs { display: none !important; }
+  #filters.filters-collapsed .filters-body { display: block !important; }
+  .cols.tab-mid > .card:last-child, .cols.tab-last > .card:first-child { display: block !important; }
+  details.m-fold > summary { display: none; }
+  details.m-fold { border: none; margin: 0; }
+  details.m-fold .hint { display: block !important; }
+}
+
+
+@media (max-width: 920px) {
+  .data-note-card > .data-note-fold > .data-note-h2 { display: none; }
+  .data-note-card > .data-note-fold > summary.data-note-sum {
+    display: list-item;
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--ink);
+    padding: 2px 0;
+  }
+  .data-note-card > .data-note-fold > summary.data-note-sum::before { content: '▸ '; }
+  .data-note-card > .data-note-fold[open] > summary.data-note-sum::before { content: '▾ '; }
+}
+@media (min-width: 921px) {
+  .data-note-card > .data-note-fold > summary.data-note-sum { display: none !important; }
+  .data-note-card > .data-note-fold > .data-note-h2 { display: block !important; margin: 0 0 10px; }
+}
+
 </style>
 </head>
 <body>
@@ -356,14 +449,19 @@ details.sancai-table summary { cursor: pointer; color: var(--muted); }
 
 <main>
   <aside class="side-scroll">
-    <section class="card" id="filters">
-      <h2>筛选条件 <span class="tag">可组合</span></h2>
+    <section class="card filters-collapsed" id="filters">
+      <div class="filters-head">
+        <h2>筛选条件 <span class="tag">可组合</span></h2>
+        <button type="button" class="filters-toggle" id="filtersToggle" aria-expanded="false" aria-controls="filtersBody">展开</button>
+      </div>
+      <div class="filters-summary" id="filtersSummary"></div>
+      <div class="filters-body" id="filtersBody">
 
       <div class="field">
         <div class="label">笔画标准（用于筛选与五格）</div>
         <label class="row"><input type="radio" name="strokeSrc" value="kx" checked /> 包内康熙笔画（shunshi-kangxi-core）</label>
         <label class="row"><input type="radio" name="strokeSrc" value="bz" /> 对照表笔画（kangxi.csv / breezyreeds）</label>
-        <div class="hint">两套不一致时字旁会标「争议」。例如「松」：包内 18，对照表 8（取名多采 8）。</div>
+        <details class="m-fold"><summary>笔画标准说明</summary><div class="hint">两套不一致时字旁会标「争议」。例如「松」：包内 18，对照表 8（取名多采 8）。</div></details>
       </div>
 
       <div class="field">
@@ -381,12 +479,12 @@ details.sancai-table summary { cursor: pointer; color: var(--muted); }
           <label><input type="checkbox" value="土" /> 土</label>
           <label><input type="checkbox" value="_" /> 缺五行</label>
         </div>
-        <div class="hint">取消全部勾选 = 不限五行。</div>
+        <details class="m-fold"><summary>五行勾选说明</summary><div class="hint">取消全部勾选 = 不限五行。</div></details>
       </div>
 
       <div class="field js-toggle">
         <label class="row"><input type="checkbox" id="jinShuiPair" checked /> 两字一金一水（默认开启）</label>
-        <div class="hint" id="jinShuiHint">名字为「朱 + 中间字 + 末字」，中间字与末字必须一个属金、一个属水（金+水 或 水+金）。选定其中一个字后，另一边只列出与它五行相反的字；金+金、水+水不会作为合格组合。再次点击已选中的字可取消选择，以便改选另一种五行。</div>
+        <details class="m-fold"><summary>一金一水规则说明</summary><div class="hint" id="jinShuiHint">名字为「朱 + 中间字 + 末字」，中间字与末字必须一个属金、一个属水（金+水 或 水+金）。选定其中一个字后，另一边只列出与它五行相反的字；金+金、水+水不会作为合格组合。再次点击已选中的字可取消选择，以便改选另一种五行。</div></details>
         <div class="hint" id="pairNotice" style="color:var(--accent);font-weight:600;"></div>
       </div>
 
@@ -397,7 +495,7 @@ details.sancai-table summary { cursor: pointer; color: var(--muted); }
           <label class="row"><input type="radio" name="sancaiFilter" value="中吉" /> 中吉</label>
           <label class="row"><input type="radio" name="sancaiFilter" value="" checked /> 不筛选</label>
         </div>
-        <div class="hint" id="sancaiFilterHint">三才由中间字和末字一起决定，所以按「能否搭配」判断：一个字留下，是因为在当前其他筛选条件下，它至少能和另一栏某个仍可选的字组成一对，且这一对的三才评分恰好是所选档（大吉不含中吉，中吉不含大吉）。已选其中一个字时，另一栏只留与它组成的一对评分恰好是所选档的字。与其他筛选同时生效。</div>
+        <details class="m-fold"><summary>三才筛选说明</summary><div class="hint" id="sancaiFilterHint">三才由中间字和末字一起决定，所以按「能否搭配」判断：一个字留下，是因为在当前其他筛选条件下，它至少能和另一栏某个仍可选的字组成一对，且这一对的三才评分恰好是所选档（大吉不含中吉，中吉不含大吉）。已选其中一个字时，另一栏只留与它组成的一对评分恰好是所选档的字。与其他筛选同时生效。</div></details>
       </div>
 
       <div class="field">
@@ -434,20 +532,29 @@ details.sancai-table summary { cursor: pointer; color: var(--muted); }
         <button type="button" class="primary" id="btnApply">应用筛选</button>
         <button type="button" id="btnResetPick">清空已选上下字</button>
       </div>
-      <div class="stats" id="filterStats"></div>
+      <div class="stats" id="filterStats"></div>      </div>
     </section>
 
-    <section class="card" style="margin-top:12px;">
-      <h2>数据说明</h2>
+    <section class="card data-note-card" style="margin-top:12px;">
+      <details class="m-fold data-note-fold">
+      <summary class="data-note-sum">数据说明</summary>
+      <h2 class="data-note-h2">数据说明</h2>
       <div class="hint" id="dataNote" style="font-size:0.85rem;color:var(--ink);line-height:1.55;"></div>
       <details class="mismatch">
         <summary>查看笔画两套不一致的字（<span id="mmCount">0</span>）</summary>
         <div id="mmList" style="max-height:220px;overflow:auto;margin-top:8px;"></div>
       </details>
+      </details>
     </section>
   </aside>
 
   <section>
+    <div class="mobile-namebar" id="mobileNamebar" aria-live="polite">
+      <div class="mnb-name" id="mnbName">朱？？</div>
+      <div class="mnb-meta" id="mnbMeta">未选中间字 · 未选末字</div>
+      <div class="mnb-sc" id="mnbSc" hidden></div>
+      <button type="button" id="mnbClear" disabled>清空</button>
+    </div>
     <div class="card compose">
       <h2>组合预览 <span class="tag">朱 + 中间字 + 末字</span></h2>
       <div class="picked">
@@ -474,7 +581,11 @@ details.sancai-table summary { cursor: pointer; color: var(--muted); }
       <button type="button" id="btnClearPicks" disabled>一键清空</button>
       <span class="hint" id="clearPicksHint">一键清空已选的中间字和末字，方便重新选；档位、一金一水、三才筛选、拼音搜索等筛选条件不变。</span>
     </div>
-    <div class="cols" style="margin-top:12px;">
+    <div class="col-tabs" id="colTabs" role="tablist">
+        <button type="button" role="tab" id="tabMid" aria-selected="true" class="active" data-col="mid">中间字 <span class="n" id="tabMidCount">0</span></button>
+        <button type="button" role="tab" id="tabLast" aria-selected="false" data-col="last">末字 <span class="n" id="tabLastCount">0</span></button>
+      </div>
+      <div class="cols tab-mid" id="cols" style="margin-top:12px;">
       <div class="card">
         <h2>中间字候选 <span class="tag" id="midCount">0</span></h2>
         <div class="col-search">
@@ -779,6 +890,10 @@ window.ZHU_MISMATCHES = [{"c":"肮","t":"骯","kx":10,"bz":14,"wx":"土","note":
       }
       enforcePair(role);
       apply();
+      if (window.isMobileLayout && window.isMobileLayout()) {
+        if (role === 'mid' && state.mid) window.setColTab('last');
+        else if (role === 'last' && state.last && !state.mid) window.setColTab('mid');
+      }
     });
     return div;
   }
@@ -1161,7 +1276,123 @@ window.ZHU_MISMATCHES = [{"c":"肮","t":"骯","kx":10,"bz":14,"wx":"土","note":
       fillFreeStrokes();
       apply();
     });
-    document.getElementById('btnApply').addEventListener('click', apply);
+      /* mobile-ui-v1 */
+  function isMobileLayout() {
+    return window.innerWidth <= 920 || window.matchMedia('(max-width: 920px)').matches;
+  }
+  window.isMobileLayout = isMobileLayout;
+  function updateFiltersSummary() {
+    const box = document.getElementById('filtersSummary');
+    if (!box) return;
+    const chips = [];
+    const tier = document.getElementById('tierSelect');
+    if (tier && tier.selectedOptions[0]) chips.push({ t: tier.selectedOptions[0].textContent.replace(/\s+/g,' ').trim(), on: true });
+    const sc = document.querySelector('input[name="sancaiFilter"]:checked');
+    const scv = sc ? sc.value : '';
+    chips.push({ t: scv ? ('三才' + scv) : '三才不筛选', on: !!scv });
+    chips.push({ t: jsOn() ? '一金一水开' : '一金一水关', on: jsOn() });
+    const wxs = [...document.querySelectorAll('#wxGrid input:checked')].map(i => i.value === '_' ? '缺' : i.value);
+    if (wxs.length) chips.push({ t: '五行 ' + wxs.join(''), on: true });
+    else chips.push({ t: '五行不限', on: false });
+    if (document.getElementById('commonOnly').checked) chips.push({ t: '仅常用', on: true });
+    const src = document.querySelector('input[name="strokeSrc"]:checked');
+    chips.push({ t: src && src.value === 'bz' ? '对照表笔画' : '包内康熙', on: false });
+    const combo = document.getElementById('comboSelect');
+    if (combo && combo.value) chips.push({ t: '已锁组合', on: true, warn: true });
+    box.innerHTML = chips.map(c => '<span class="fchip' + (c.on ? ' on' : '') + (c.warn ? ' warn' : '') + '">' + c.t + '</span>').join('');
+  }
+  function setFiltersOpen(open) {
+    const card = document.getElementById('filters');
+    const btn = document.getElementById('filtersToggle');
+    if (!card || !btn) return;
+    card.classList.toggle('filters-collapsed', !open);
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    btn.textContent = open ? '收起' : '展开';
+    if (!open) updateFiltersSummary();
+  }
+  function setColTab(which) {
+    const cols = document.getElementById('cols');
+    if (!cols) return;
+    cols.classList.toggle('tab-mid', which === 'mid');
+    cols.classList.toggle('tab-last', which === 'last');
+    const tm = document.getElementById('tabMid');
+    const tl = document.getElementById('tabLast');
+    if (tm && tl) {
+      tm.classList.toggle('active', which === 'mid');
+      tl.classList.toggle('active', which === 'last');
+      tm.setAttribute('aria-selected', which === 'mid' ? 'true' : 'false');
+      tl.setAttribute('aria-selected', which === 'last' ? 'true' : 'false');
+    }
+  }
+  window.setColTab = setColTab;
+  window.updateFiltersSummary = updateFiltersSummary;
+  window.setFiltersOpen = setFiltersOpen;
+  window.updateMobileNamebar = updateMobileNamebar;
+  function updateMobileNamebar() {
+    const mid = state.midObj;
+    const last = state.lastObj;
+    const nameEl = document.getElementById('mnbName');
+    const metaEl = document.getElementById('mnbMeta');
+    const scEl = document.getElementById('mnbSc');
+    const clr = document.getElementById('mnbClear');
+    if (!nameEl) return;
+    nameEl.textContent = '朱' + (mid ? mid.c : '？') + (last ? last.c : '？');
+    const midTxt = mid ? ('中间「' + mid.c + '」' + (mid.wx || '缺') + '·' + strokeOf(mid) + '画') : '未选中间字';
+    const lastTxt = last ? ('末「' + last.c + '」' + (last.wx || '缺') + '·' + strokeOf(last) + '画') : '未选末字';
+    metaEl.textContent = midTxt + ' · ' + lastTxt;
+    if (clr) clr.disabled = !(mid || last);
+    if (mid && last) {
+      const score = document.getElementById('sancaiScore');
+      if (score && score.style.display !== 'none' && score.textContent.trim()) {
+        const grade = score.querySelector('.sc-grade');
+        const cfg = score.querySelector('.sc-cfg');
+        scEl.hidden = false;
+        scEl.textContent = (cfg ? cfg.textContent + ' · ' : '') + (grade ? grade.textContent : '三才');
+        let g = '';
+        if (score.classList.contains('great')) g = ' great';
+        else if (score.classList.contains('good')) g = ' good';
+        else if (score.classList.contains('mid')) g = ' mid';
+        else if (score.classList.contains('bad')) g = ' bad';
+        scEl.className = 'mnb-sc' + g;
+      } else {
+        scEl.hidden = true; scEl.textContent = ''; scEl.className = 'mnb-sc';
+      }
+    } else {
+      scEl.hidden = true; scEl.textContent = ''; scEl.className = 'mnb-sc';
+    }
+    const mc = document.getElementById('midCount');
+    const lc = document.getElementById('lastCount');
+    const tmc = document.getElementById('tabMidCount');
+    const tlc = document.getElementById('tabLastCount');
+    if (tmc && mc) tmc.textContent = mc.textContent;
+    if (tlc && lc) tlc.textContent = lc.textContent;
+    updateFiltersSummary();
+  }
+  (function bindMobileUi() {
+    const ft = document.getElementById('filtersToggle');
+    if (ft) ft.addEventListener('click', () => {
+      ft.dataset.userTouched = '1';
+      const open = document.getElementById('filters').classList.contains('filters-collapsed');
+      setFiltersOpen(open);
+    });
+    document.getElementById('tabMid')?.addEventListener('click', () => setColTab('mid'));
+    document.getElementById('tabLast')?.addEventListener('click', () => setColTab('last'));
+    document.getElementById('mnbClear')?.addEventListener('click', () => {
+      document.getElementById('btnClearPicks')?.click();
+    });
+    function syncFoldOpen() {
+      const desk = !isMobileLayout();
+      document.querySelectorAll('details.m-fold').forEach(d => { d.open = desk; });
+      if (desk) setFiltersOpen(true);
+      else if (!ft || !ft.dataset.userTouched) setFiltersOpen(false);
+    }
+    window.addEventListener('resize', syncFoldOpen);
+    syncFoldOpen();
+    const _uc = updateCompose;
+    updateCompose = function() { _uc.apply(this, arguments); updateMobileNamebar(); };
+  })();
+
+  document.getElementById('btnApply').addEventListener('click', apply);
     const clearPicks = () => {
       state.mid = state.last = null; state.midObj = state.lastObj = null; setNotice(''); apply();
     };
