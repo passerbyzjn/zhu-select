@@ -332,6 +332,14 @@ details.sancai-table summary { cursor: pointer; color: var(--muted); }
 .clear-picks button:not([disabled]) { border-color: #fdba74; background: #fff7ed; color: #9a3412; }
 .clear-picks button[disabled] { opacity: .45; cursor: default; }
 .clear-picks .hint { margin-top: 0; }
+.sancai-filter { background: #f0fdf4; border: 1px solid #86efac; border-radius: 10px; padding: 8px 10px; }
+.sancai-filter > .label { font-weight: 600; }
+.sancai-filter .sc-opts { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.sancai-filter .row { display: inline-flex; align-items: center; gap: 4px; }
+.sancai-filter-status { margin-top: 6px; padding: 6px 10px; border-radius: 8px; font-size: 0.85rem; line-height: 1.5; }
+.sancai-filter-status.ok { background: #dcfce7; color: #14532d; }
+.sancai-filter-status.bad { background: #fee2e2; color: #991b1b; font-weight: 600; }
+.sancai-filter-status.wait { background: #f5f5f4; color: #44403c; }
 </style>
 </head>
 <body>
@@ -380,6 +388,16 @@ details.sancai-table summary { cursor: pointer; color: var(--muted); }
         <label class="row"><input type="checkbox" id="jinShuiPair" checked /> 两字一金一水（默认开启）</label>
         <div class="hint" id="jinShuiHint">名字为「朱 + 中间字 + 末字」，中间字与末字必须一个属金、一个属水（金+水 或 水+金）。选定其中一个字后，另一边只列出与它五行相反的字；金+金、水+水不会作为合格组合。再次点击已选中的字可取消选择，以便改选另一种五行。</div>
         <div class="hint" id="pairNotice" style="color:var(--accent);font-weight:600;"></div>
+      </div>
+
+      <div class="field sancai-filter">
+        <div class="label">三才筛选（按「三才配置吉凶表」评分）</div>
+        <div class="sc-opts" id="sancaiFilter">
+          <label class="row"><input type="radio" name="sancaiFilter" value="大吉" /> 大吉</label>
+          <label class="row"><input type="radio" name="sancaiFilter" value="中吉" /> 中吉</label>
+          <label class="row"><input type="radio" name="sancaiFilter" value="" checked /> 不筛选</label>
+        </div>
+        <div class="hint" id="sancaiFilterHint">三才由中间字和末字一起决定，所以按「能否搭配」判断：一个字留下，是因为在当前其他筛选条件下，它至少能和另一栏某个仍可选的字组成一对，且这一对的三才评分恰好是所选档（大吉不含中吉，中吉不含大吉）。已选其中一个字时，另一栏只留与它组成的一对评分恰好是所选档的字。与其他筛选同时生效。</div>
       </div>
 
       <div class="field">
@@ -443,17 +461,18 @@ details.sancai-table summary { cursor: pointer; color: var(--muted); }
       <div id="nameDetail" class="hint" style="margin-bottom:10px;"></div>
       <div class="grid5" id="wuge"></div>
       <div class="sancai-score" id="sancaiScore" style="display:none;"></div>
+      <div class="sancai-filter-status" id="sancaiFilterStatus" style="display:none;"></div>
       <div class="hint" id="sancaiLine" style="margin-top:8px;"></div>
       <details class="sancai-table">
         <summary>查看朱姓三才配置吉凶表（评分依据，仅供查阅）</summary>
-        <div class="hint" style="margin:6px 0;">评分只采用「三才配置吉凶表」里的文字档位（大吉、吉、中吉、吉多于凶、吉凶参半、凶多于吉、大凶），不按五行生克自行推算，也不给数字分数。朱姓天格固定 7，天才固定为金。此表仅供查看，不参与筛选。</div>
+        <div class="hint" style="margin:6px 0;">评分只采用「三才配置吉凶表」里的文字档位（大吉、吉、中吉、吉多于凶、吉凶参半、凶多于吉、大凶），不按五行生克自行推算，也不给数字分数。朱姓天格固定 7，天才固定为金。左侧「三才筛选」也按此表判断。</div>
         <div id="sancaiTable" class="sc-table"></div>
       </details>
     </div>
 
     <div class="clear-picks" style="margin-top:12px;">
       <button type="button" id="btnClearPicks" disabled>一键清空</button>
-      <span class="hint" id="clearPicksHint">一键清空已选的中间字和末字，方便重新选；档位、一金一水、拼音搜索等筛选条件不变。</span>
+      <span class="hint" id="clearPicksHint">一键清空已选的中间字和末字，方便重新选；档位、一金一水、三才筛选、拼音搜索等筛选条件不变。</span>
     </div>
     <div class="cols" style="margin-top:12px;">
       <div class="card">
@@ -928,12 +947,93 @@ window.ZHU_MISMATCHES = [{"c":"肮","t":"骯","kx":10,"bz":14,"wx":"土","note":
     el.innerHTML = html;
   }
 
+  // ===== 三才筛选：大吉 / 中吉 / 不筛选 =====
+  // 三才由两字一起决定，所以按搭配判断。另一个字「仍可选」= 它通过本栏的其他筛选（常用、五行、全局搜索、档位/组合笔画范围等），
+  // 且与这个字组成的笔画对在当前范围内（档位 / 手动锁定组合 / 单字笔画收窄），一金一水开启时两字须一金一水。
+  // 拼音搜索是在筛选结果上再缩小，不参与搭配判断。
+  function sancaiFilterValue() {
+    const el = document.querySelector('input[name="sancaiFilter"]:checked');
+    return el ? el.value : '';
+  }
+  function sancaiOfStrokes(ms, ls) {
+    return strokeWx(SURNAME_STROKES + 1) + strokeWx(SURNAME_STROKES + ms) + strokeWx(ms + ls);
+  }
+  function sancaiGradeOfStrokes(ms, ls) { return SANCAI_SCORE[sancaiOfStrokes(ms, ls)] || ''; }
+  function sancaiPool(role) {
+    const scope = scopeCombos();
+    const allow = new Set(role === 'mid' ? scope.map(c => c.m) : scope.map(c => c.l));
+    const own = document.getElementById(role === 'mid' ? 'midStrokeFree' : 'lastStrokeFree').value;
+    if (own) { if (allow.has(+own)) { allow.clear(); allow.add(+own); } else allow.clear(); }
+    return filterChars(allow);
+  }
+  const SANCAI_PAIR_SET = new Set();
+  function refreshSancaiPairs() {
+    SANCAI_PAIR_SET.clear();
+    for (const c of scopeCombos()) SANCAI_PAIR_SET.add(c.m + '+' + c.l);
+  }
+  function sancaiPairAllowed(ms, ls) {
+    const mf = document.getElementById('midStrokeFree').value, lf = document.getElementById('lastStrokeFree').value;
+    if (mf && ms !== +mf) return false;
+    if (lf && ls !== +lf) return false;
+    return SANCAI_PAIR_SET.has(ms + '+' + ls);
+  }
+  function sancaiPairOk(mid, last, want) {
+    const ms = strokeOf(mid), ls = strokeOf(last);
+    if (!sancaiPairAllowed(ms, ls)) return false;
+    if (jsOn() && !isJinShui(mid, last)) return false;
+    return sancaiGradeOfStrokes(ms, ls) === want;
+  }
+  // 另一栏已选字时：只看与这个已选字组成的一对；否则：看能否与另一栏某个仍可选的字搭配
+  function applySancaiFilter(midArr, lastArr) {
+    const want = sancaiFilterValue();
+    if (!want) return [midArr, lastArr];
+    refreshSancaiPairs();
+    const midPool = sancaiPool('mid'), lastPool = sancaiPool('last');
+    const m = state.midObj, l = state.lastObj;
+    let mid2, last2;
+    if (l) mid2 = midArr.filter(ch => sancaiPairOk(ch, l, want));
+    else mid2 = midArr.filter(ch => lastPool.some(o => sancaiPairOk(ch, o, want)));
+    if (m) last2 = lastArr.filter(ch => sancaiPairOk(m, ch, want));
+    else last2 = lastArr.filter(ch => midPool.some(o => sancaiPairOk(o, ch, want)));
+    return [mid2, last2];
+  }
+  function updateSancaiFilterStatus() {
+    const el = document.getElementById('sancaiFilterStatus');
+    const want = sancaiFilterValue();
+    if (!want) { el.style.display = 'none'; el.textContent = ''; return; }
+    el.style.display = '';
+    const m = state.midObj, l = state.lastObj;
+    if (m && l) {
+      const ms = strokeOf(m), ls = strokeOf(l);
+      const sc = sancaiOfStrokes(ms, ls), g = SANCAI_SCORE[sc] || '表中未列';
+      const inScope = findMatches(ms, ls).length > 0;
+      const jsBad = jsOn() && !isJinShui(m, l);
+      if (g === want && inScope && !jsBad) {
+        el.className = 'sancai-filter-status ok';
+        el.textContent = '✓ 三才筛选「' + want + '」：已选「' + m.c + '」+「' + l.c + '」三才 ' + sc + '，评分' + g + '，符合。';
+      } else {
+        el.className = 'sancai-filter-status bad';
+        el.textContent = '✗ 不符合三才筛选「' + want + '」：已选「' + m.c + '」+「' + l.c + '」三才 ' + sc + '，评分' + g +
+          (g !== want ? '，不是' + want : '') + (inScope ? '' : '；且笔画 ' + ms + '+' + ls + ' 不在当前组合范围内') +
+          (jsBad ? '；且不是一金一水' : '') + '。已选的字没有改动，可在顶部再点一下取消，或把三才筛选改为「不筛选」。';
+      }
+    } else if (m || l) {
+      const one = m || l, otherN = m ? '末字' : '中间字';
+      el.className = 'sancai-filter-status wait';
+      el.textContent = '三才筛选「' + want + '」：已选「' + one.c + '」，' + otherN + '只列与它组成的一对三才评分恰好是' + want + '的字。';
+    } else {
+      el.className = 'sancai-filter-status wait';
+      el.textContent = '三才筛选「' + want + '」：两栏只留在当前其他筛选下，至少能和另一栏某个字组成三才评分恰好是' + want + '的一对的字。';
+    }
+  }
+
   function apply() {
     enforcePair('mid');
     const midAllow = new Set(allowedStrokes('mid'));
     const lastAllow = new Set(allowedStrokes('last'));
     let midArr = filterChars(midAllow);
     let lastArr = filterChars(lastAllow);
+    [midArr, lastArr] = applySancaiFilter(midArr, lastArr);
     let midNote = '', lastNote = '';
     if (jsOn()) {
       if (state.lastObj) {
@@ -964,6 +1064,7 @@ window.ZHU_MISMATCHES = [{"c":"肮","t":"骯","kx":10,"bz":14,"wx":"土","note":
     const lc = lockedCombo();
     document.getElementById('filterStats').textContent =
       (jsOn() ? '【一金一水：开】 ' : '【一金一水：关】 ') +
+      (sancaiFilterValue() ? '【三才筛选：' + sancaiFilterValue() + '】 ' : '【三才筛选：不筛选】 ') +
       (lc ? '【手动锁定 ' + lc.pair + '】 ' : '【' + tierLabel() + ' · 不指定组合，自动匹配】 ') +
       '中间字 ' + midArr.length + '（笔画 ' + ([...midAllow].join('/') || '无') + '）' +
       ' · 末字 ' + lastArr.length + '（笔画 ' + ([...lastAllow].join('/') || '无') + '）' +
@@ -972,6 +1073,7 @@ window.ZHU_MISMATCHES = [{"c":"肮","t":"骯","kx":10,"bz":14,"wx":"土","note":
     const cb = document.getElementById('btnClearPicks');
     if (cb) cb.disabled = !(state.midObj || state.lastObj);
     updateCompose();
+    updateSancaiFilterStatus();
   }
 
   function fillComboSelect() {
@@ -1070,6 +1172,7 @@ window.ZHU_MISMATCHES = [{"c":"肮","t":"骯","kx":10,"bz":14,"wx":"土","note":
       document.getElementById(id).addEventListener('input', apply);
     });
     document.querySelectorAll('#wxGrid input, input[name="strokeSrc"]').forEach(el => el.addEventListener('change', apply));
+    document.querySelectorAll('input[name="sancaiFilter"]').forEach(el => el.addEventListener('change', apply));
     document.getElementById('jinShuiPair').addEventListener('change', () => {
       setNotice('');
       if (jsOn() && state.midObj && state.lastObj && !isJinShui(state.midObj, state.lastObj)) {
