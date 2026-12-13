@@ -309,6 +309,28 @@ details.sancai-table summary { cursor: pointer; color: var(--muted); }
 .col-search .cs-clear { flex: none; padding: 7px 10px; font-size: 0.85rem; }
 .col-search .cs-clear[disabled] { opacity: .45; cursor: default; }
 .col-search .hint { margin-top: 4px; }
+.col-facets { margin: 0 0 8px; display: flex; flex-direction: column; gap: 5px; }
+.cf-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 6px; }
+.cf-label { flex: none; font-size: 0.8rem; color: var(--muted); font-weight: 600; min-width: 2.2em; }
+.cf-chips { display: contents; }
+.cf-chip {
+  border: 1px solid var(--line); background: #fff; color: var(--ink);
+  border-radius: 999px; padding: 4px 10px; font-size: 0.82rem; cursor: pointer;
+  line-height: 1.3; white-space: nowrap;
+}
+.cf-chip .n { opacity: .7; margin-left: 3px; font-size: 0.92em; }
+.cf-chip.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.cf-chip.on .n { opacity: .85; }
+.cf-reset { padding: 3px 9px; font-size: 0.78rem; }
+.cf-reset[disabled] { opacity: .45; cursor: default; }
+.cf-note { font-size: 0.76rem; color: var(--muted); }
+.grp-head {
+  padding: 5px 10px; font-size: 0.8rem; font-weight: 700; color: var(--ink);
+  background: #f3ece0; border-bottom: 1px solid var(--line); border-top: 1px solid var(--line);
+  position: sticky; top: 0; z-index: 0;
+}
+.grp-head:first-child { border-top: none; }
+.char-list > .char-item.pinned + .grp-head { border-top: none; }
 .pin-label {
   font-size: 0.72rem;
   font-weight: 600;
@@ -405,6 +427,7 @@ details.m-fold[open] > summary::before { content: '\25BE '; }
   .cols.tab-last > .card:first-child { display: none; }
   select, input[type="search"], input[type="text"] { font-size: 16px !important; padding: 10px 12px; min-height: 44px; }
   .btn, button, .cs-clear { min-height: 40px; padding: 9px 12px; }
+  .cf-chip, .cf-reset { min-height: 38px; padding: 7px 12px; font-size: 0.9rem; }
   .wx-grid label { padding: 10px 8px; min-height: 42px; display: flex; align-items: center; gap: 6px; }
   label.row, .row { min-height: 36px; }
   .sancai-filter .row { min-height: 40px; padding: 4px 0; }
@@ -602,6 +625,12 @@ details.m-fold[open] > summary::before { content: '\25BE '; }
             <button type="button" class="cs-clear" id="midSearchClear">清空</button>
           </div>
           <div class="hint" id="midSearchHint">本栏拼音搜索：输入拼音（不带声调，可只输开头，如 bo）或汉字，只筛选本栏。</div>
+          <div class="col-facets" id="midFacets" aria-label="中间字候选本栏五行与笔画筛选">
+            <div class="cf-row"><span class="cf-label">五行</span><span class="cf-chips" id="midWxChips"></span></div>
+            <div class="cf-row"><span class="cf-label">笔画</span><span class="cf-chips" id="midStChips"></span>
+              <button type="button" class="cf-reset" id="midFacetReset" disabled>本栏五行/笔画恢复不限</button></div>
+            <div class="cf-note">本栏五行、笔画只缩小本栏显示，可多选；都不选即不限。列表按「五行 · 笔画」分组。</div>
+          </div>
         </div>
         <div class="char-list" id="midList"><div class="empty">请先选择笔画组合或条件</div></div>
       </div>
@@ -613,6 +642,12 @@ details.m-fold[open] > summary::before { content: '\25BE '; }
             <button type="button" class="cs-clear" id="lastSearchClear">清空</button>
           </div>
           <div class="hint" id="lastSearchHint">本栏拼音搜索：输入拼音（不带声调，可只输开头，如 bo）或汉字，只筛选本栏。</div>
+          <div class="col-facets" id="lastFacets" aria-label="末字候选本栏五行与笔画筛选">
+            <div class="cf-row"><span class="cf-label">五行</span><span class="cf-chips" id="lastWxChips"></span></div>
+            <div class="cf-row"><span class="cf-label">笔画</span><span class="cf-chips" id="lastStChips"></span>
+              <button type="button" class="cf-reset" id="lastFacetReset" disabled>本栏五行/笔画恢复不限</button></div>
+            <div class="cf-note">本栏五行、笔画只缩小本栏显示，可多选；都不选即不限。列表按「五行 · 笔画」分组。</div>
+          </div>
         </div>
         <div class="char-list" id="lastList"><div class="empty">请先选择笔画组合或条件</div></div>
       </div>
@@ -823,6 +858,59 @@ window.ZHU_MISMATCHES = [{"c":"肮","t":"骯","kx":10,"bz":14,"wx":"土","note":
     if (reads.some(r => r.startsWith(qn))) return true;
     return false;
   }
+  // ===== 候选栏五行 / 笔画筛选与分组：性质同本栏拼音搜索，只缩小本栏显示 =====
+  const colFacet = { mid: { wx: new Set(), st: new Set() }, last: { wx: new Set(), st: new Set() } };
+  const WX_RANK = { '水': 0, '金': 1, '木': 2, '火': 3, '土': 4 };
+  function wxKeyOf(ch) { return ch.wx || '缺五行'; }
+  function wxRankOf(w) { return w in WX_RANK ? WX_RANK[w] : 5; }
+  function stKeyOf(ch) { return String(strokeOf(ch)); }
+  function colFacetActive(role) { const f = colFacet[role]; return f.wx.size > 0 || f.st.size > 0; }
+  function colNarrowed(role) { return !!colSearch[role].trim() || colFacetActive(role); }
+  function colFacetMatch(ch, role) {
+    const f = colFacet[role];
+    if (f.wx.size && !f.wx.has(wxKeyOf(ch))) return false;
+    if (f.st.size && !f.st.has(stKeyOf(ch))) return false;
+    return true;
+  }
+  function colFacetText(role) {
+    const f = colFacet[role];
+    const parts = [];
+    if (f.wx.size) parts.push([...f.wx].sort((a, b) => wxRankOf(a) - wxRankOf(b)).join('/'));
+    if (f.st.size) parts.push([...f.st].sort((a, b) => Number(a) - Number(b)).map(x => x + '画').join('/'));
+    return parts.join(' + ');
+  }
+  // baseArr：本栏在其他现有筛选之后、本栏五行/笔画/拼音之前的候选
+  function pruneColFacet(role, baseArr) {
+    const f = colFacet[role];
+    const wxHave = new Set(baseArr.map(wxKeyOf));
+    const stHave = new Set(baseArr.map(stKeyOf));
+    for (const w of [...f.wx]) if (!wxHave.has(w)) f.wx.delete(w);
+    for (const x of [...f.st]) if (!stHave.has(x)) f.st.delete(x);
+  }
+  function renderColFacets(role, baseArr) {
+    const f = colFacet[role];
+    const wxCount = new Map(), stCount = new Map();
+    for (const ch of baseArr) {
+      const w = wxKeyOf(ch), x = stKeyOf(ch);
+      wxCount.set(w, (wxCount.get(w) || 0) + 1);
+      stCount.set(x, (stCount.get(x) || 0) + 1);
+    }
+    const esc = t => String(t).replace(/[<>&"]/g, '');
+    function chips(kind, counts, keys, labelOf) {
+      let html = '<button type="button" class="cf-chip cf-any' + (f[kind].size ? '' : ' on') + '" data-kind="' + kind + '" data-val="" aria-pressed="' + (f[kind].size ? 'false' : 'true') + '">不限</button>';
+      for (const k of keys) {
+        const on = f[kind].has(k);
+        html += '<button type="button" class="cf-chip' + (on ? ' on' : '') + '" data-kind="' + kind + '" data-val="' + esc(k) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(labelOf(k)) + '<span class="n">' + counts.get(k) + '</span></button>';
+      }
+      return html;
+    }
+    const wxKeys = [...wxCount.keys()].sort((a, b) => wxRankOf(a) - wxRankOf(b));
+    const stKeys = [...stCount.keys()].sort((a, b) => Number(a) - Number(b));
+    document.getElementById(role + 'WxChips').innerHTML = chips('wx', wxCount, wxKeys, k => k);
+    document.getElementById(role + 'StChips').innerHTML = chips('st', stCount, stKeys, k => k + '画');
+    document.getElementById(role + 'FacetReset').disabled = !colFacetActive(role);
+  }
+
   function updateColSearchUI(role, shown, total) {
     const q = colSearch[role].trim();
     const hint = document.getElementById(role + 'SearchHint');
@@ -833,6 +921,22 @@ window.ZHU_MISMATCHES = [{"c":"肮","t":"骯","kx":10,"bz":14,"wx":"土","note":
       : '本栏拼音搜索：输入拼音（不带声调，可只输开头，如 bo）或汉字，只筛选本栏。';
   }
 
+  function colCondText(role) {
+    const sq = colSearch[role] ? colSearch[role].trim() : '';
+    const parts = [];
+    if (colFacetActive(role)) parts.push('五行/笔画筛选「' + colFacetText(role) + '」');
+    if (sq) parts.push('搜索「' + sq.replace(/[<&]/g, '') + '」');
+    return parts.join('和');
+  }
+  function pinWhy(role, pin) {
+    if (!pin || pin.out !== 'search') return pin;
+    const failFacet = !colFacetMatch(pin.obj, role);
+    const failSearch = !colSearchMatch(pin.obj, colSearch[role]);
+    pin.why = failFacet && failSearch ? '不符合当前五行/笔画筛选和搜索'
+      : failFacet ? '不符合当前五行/笔画筛选'
+      : '不符合当前搜索';
+    return pin;
+  }
   function pinFor(role, baseArr, shownArr) {
     const obj = role === 'mid' ? state.midObj : state.lastObj;
     if (!obj) return null;
@@ -848,13 +952,13 @@ window.ZHU_MISMATCHES = [{"c":"肮","t":"骯","kx":10,"bz":14,"wx":"土","note":
         const sq0 = colSearch[role] ? colSearch[role].trim() : '';
         const e0 = document.createElement('div');
         e0.className = 'empty';
-        e0.textContent = sq0 ? '本栏搜索「' + sq0.replace(/[<&]/g, '') + '」没有匹配的其他字。已选的字仍在上方，再点一下可取消。' : '无其他匹配字。已选的字仍在上方，再点一下可取消。';
+        e0.textContent = (sq0 || colFacetActive(role)) ? '本栏' + colCondText(role) + '没有匹配的其他字。已选的字仍在上方，再点一下可取消。' : '无其他匹配字。已选的字仍在上方，再点一下可取消。';
         el.appendChild(e0);
         return;
       }
       const sq = colSearch[role] ? colSearch[role].trim() : '';
-      el.innerHTML = sq
-        ? '<div class="empty">本栏搜索「' + sq.replace(/[<&]/g, '') + '」没有匹配的字。清空本栏搜索可恢复原来的候选。</div>'
+      el.innerHTML = (sq || colFacetActive(role))
+        ? '<div class="empty">本栏' + colCondText(role) + '没有匹配的字。清空本栏搜索、把五行/笔画恢复不限，可恢复原来的候选。</div>'
         : '<div class="empty">无匹配字。可放宽五行/常用/笔画标准。</div>';
       return;
     }
@@ -867,7 +971,7 @@ window.ZHU_MISMATCHES = [{"c":"肮","t":"骯","kx":10,"bz":14,"wx":"土","note":
   function pinLabel(role, pin) {
     const n = role === 'mid' ? '中间字' : '末字';
     let t = '已选' + n + ' · 置顶显示 · 再点一下取消';
-    if (pin.out === 'search') t += '（不符合当前搜索，仍保留在顶部）';
+    if (pin.out === 'search') t += '（' + (pin.why || '不符合当前搜索') + '，仍保留在顶部）';
     else if (pin.out === 'filter') t += '（已不在当前筛选的候选里，仍保留在顶部）';
     return t;
   }
@@ -907,8 +1011,32 @@ window.ZHU_MISMATCHES = [{"c":"肮","t":"骯","kx":10,"bz":14,"wx":"土","note":
   }
 
     if (pin) frag.appendChild(makeCharItem(pin.obj, role, pin));
+    // 按「五行 + 笔画」分组；组内保持原来的字序；组顺序：五行（水金木火土缺五行），同一五行内笔画从小到大
+    const groups = new Map();
     for (const ch of slice) {
-      frag.appendChild(makeCharItem(ch, role, null));
+      const k = wxKeyOf(ch) + '\t' + stKeyOf(ch);
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(ch);
+    }
+    const gCount = new Map();
+    for (const ch of arr) {
+      const k = wxKeyOf(ch) + '\t' + stKeyOf(ch);
+      gCount.set(k, (gCount.get(k) || 0) + 1);
+    }
+    const gKeys = [...groups.keys()].sort((a, b) => {
+      const [wa, sa] = a.split('\t'), [wb, sb] = b.split('\t');
+      const r = wxRankOf(wa) - wxRankOf(wb);
+      if (r) return r;
+      if (wa !== wb) return wa < wb ? -1 : 1;
+      return Number(sa) - Number(sb);
+    });
+    for (const k of gKeys) {
+      const [w, st] = k.split('\t');
+      const h = document.createElement('div');
+      h.className = 'grp-head';
+      h.textContent = w + ' · ' + st + '画 · ' + gCount.get(k);
+      frag.appendChild(h);
+      for (const ch of groups.get(k)) frag.appendChild(makeCharItem(ch, role, null));
     }
     el.innerHTML = '';
     el.appendChild(frag);
@@ -1172,16 +1300,20 @@ window.ZHU_MISMATCHES = [{"c":"肮","t":"骯","kx":10,"bz":14,"wx":"土","note":
                         : '已选中间字「' + state.midObj.c + '」不是金或水，无法与任何字组成一金一水';
       }
     }
-    const midShown = midArr.filter(ch => colSearchMatch(ch, colSearch.mid));
-    const lastShown = lastArr.filter(ch => colSearchMatch(ch, colSearch.last));
+    pruneColFacet('mid', midArr);
+    pruneColFacet('last', lastArr);
+    renderColFacets('mid', midArr);
+    renderColFacets('last', lastArr);
+    const midShown = midArr.filter(ch => colFacetMatch(ch, 'mid') && colSearchMatch(ch, colSearch.mid));
+    const lastShown = lastArr.filter(ch => colFacetMatch(ch, 'last') && colSearchMatch(ch, colSearch.last));
     // 已选字置顶：只移动本栏已选字的显示位置，不改候选集合，也不改计数。
     // 若已选字因本栏搜索、或后续筛选（一金一水 / 档位匹配 / 五行等）已不在本栏显示列表里，仍把它留在顶部，方便再点取消。
-    const midPin = pinFor('mid', midArr, midShown);
-    const lastPin = pinFor('last', lastArr, lastShown);
+    const midPin = pinWhy('mid', pinFor('mid', midArr, midShown));
+    const lastPin = pinWhy('last', pinFor('last', lastArr, lastShown));
     renderCharList(document.getElementById('midList'), midShown, 'mid', midPin);
     renderCharList(document.getElementById('lastList'), lastShown, 'last', lastPin);
-    document.getElementById('midCount').textContent = colSearch.mid.trim() ? midShown.length + ' / ' + midArr.length : String(midArr.length);
-    document.getElementById('lastCount').textContent = colSearch.last.trim() ? lastShown.length + ' / ' + lastArr.length : String(lastArr.length);
+    document.getElementById('midCount').textContent = colNarrowed('mid') ? midShown.length + ' / ' + midArr.length : String(midArr.length);
+    document.getElementById('lastCount').textContent = colNarrowed('last') ? lastShown.length + ' / ' + lastArr.length : String(lastArr.length);
     updateColSearchUI('mid', midShown.length, midArr.length);
     updateColSearchUI('last', lastShown.length, lastArr.length);
     const lc = lockedCombo();
@@ -1451,6 +1583,21 @@ window.ZHU_MISMATCHES = [{"c":"肮","t":"骯","kx":10,"bz":14,"wx":"土","note":
       inp.addEventListener('search', onIn);
       document.getElementById(role + 'SearchClear').addEventListener('click', () => {
         inp.value = ''; colSearch[role] = ''; apply(); inp.focus();
+      });
+    });
+
+    ['mid', 'last'].forEach(role => {
+      document.getElementById(role + 'Facets').addEventListener('click', e => {
+        const b = e.target.closest('.cf-chip');
+        if (!b) return;
+        const f = colFacet[role], kind = b.dataset.kind, val = b.dataset.val;
+        if (!val) f[kind].clear();
+        else if (f[kind].has(val)) f[kind].delete(val);
+        else f[kind].add(val);
+        apply();
+      });
+      document.getElementById(role + 'FacetReset').addEventListener('click', () => {
+        colFacet[role].wx.clear(); colFacet[role].st.clear(); apply();
       });
     });
 
